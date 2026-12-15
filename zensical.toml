@@ -22,8 +22,9 @@ nav = [
 ]
 
 [project.theme]
-# "classic" keeps the Material for MkDocs look; extra.js relies on its markup.
-variant = "classic"
+# "modern" is Zensical's own look, "classic" mimics Material for MkDocs.
+# Both share the same markup, so extra.js / extra.css / archolos_custom_config.js work with either.
+variant = "modern"
 language = "en"
 features = ["navigation.indexes"]
 

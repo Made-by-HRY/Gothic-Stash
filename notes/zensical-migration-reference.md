@@ -7,7 +7,7 @@ See also: [i18n-structure.md](i18n-structure.md).
 
 Done, using Zensical 0.1.6, managed with uv:
 - `pyproject.toml` + `uv.lock` (dev group: `zensical`, `tomli-w`) replace `requirements.txt`.
-- `zensical.toml` replaces `mkdocs.yml` (theme `variant = "classic"`).
+- `zensical.toml` replaces `mkdocs.yml` (theme `variant = "modern"`).
 - Content restructured into `docs/` + `docs_i18n/<lang>/` and built by `build_docs.py`. See [i18n-structure.md](i18n-structure.md).
 - `.github/workflows/docs.yml` now deploys through GitHub Pages Actions instead of `mkdocs gh-deploy`.
 
@@ -39,8 +39,14 @@ After the first successful deploy, the old `gh-pages` branch can be deleted.
   It is not on the allow-list and was verified to be silently ignored (output not minified, no warning).
   It isn't needed, because the built-in `minify` already runs natively.
 - CLI: `zensical build [-f CONFIG] [-c/--clean] [-s/--strict]`, `zensical serve`, `zensical new`.
-- The Material DOM is unchanged in the `classic` variant (`.md-sidebar__inner`, `article.md-content__inner`,
-  runtime `md-typeset__table` wrapper), so `extra.js`, `extra.css` and `archolos_custom_config.js` work as before.
+- **Theme variant: now `modern`** (switched 2026-12-15). `classic` and `modern` produce almost identical HTML.
+  The same Material class names are used (`.md-sidebar__inner`, `nav > ul` with `md-nav__toggle` checkboxes,
+  `article.md-content__inner`, runtime `md-typeset__table` wrapper), and the same breakpoints and palette
+  colors/CSS variables are defined. Modern only differs in CSS and a few extras: Inter / JetBrains Mono fonts,
+  a white header (primary color used for accents only), pill-shaped `.md-button` without a border,
+  a highlighted active nav item, and a floating TOC button on mobile (`md-sidebar-button`).
+  Headless Edge screenshots (desktop + 700px) confirmed that `extra.js` (nav expansion), `extra.css`
+  and `archolos_custom_config.js` (inputs, table layout, download button) work unchanged in `modern`.
 
 ## State of this repo before the migration
 
@@ -138,7 +144,8 @@ After the first successful deploy, the old `gh-pages` branch can be deleted.
 ## Still to look up
 - [ ] Zensical GitHub issues/roadmap for i18n (a native solution could replace `build_docs.py`)
 - [ ] Does the language picker support staying on the current page (like `material_alternate` did)?
-- [ ] Should we try the `modern` variant? `extra.js`/`extra.css` would need re-checking against its markup.
+- [x] `modern` variant: switched, and the scripts and CSS work unchanged.
+- [ ] Optional polish for `modern`: rounded corners on the config inputs in `extra.css` to match its style.
 - [x] Search: built in, on by default (checked in the Zensical source).
 - [x] `tables`, `attr_list`: work (checked by a build).
 - [x] CLI `-f <config>`: exists. `build_docs.py` uses it for each language.
