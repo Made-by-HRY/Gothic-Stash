@@ -46,7 +46,7 @@ After the first successful deploy, the old `gh-pages` branch can be deleted.
   a white header (primary color used for accents only), pill-shaped `.md-button` without a border,
   a highlighted active nav item, and a floating TOC button on mobile (`md-sidebar-button`).
   Headless Edge screenshots (desktop + 700px) confirmed that `extra.js` (nav expansion), `extra.css`
-  and `archolos_custom_config.js` (inputs, table layout, download button) work unchanged in `modern`.
+  and `archolos_custom_config/*.js` (inputs, table layout, download button) work unchanged in `modern`.
 
 ## State of this repo before the migration
 

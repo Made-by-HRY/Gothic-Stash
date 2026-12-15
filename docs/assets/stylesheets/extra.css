@@ -1,4 +1,5 @@
-article input, article select#select-resolution {
+/* Controls created by archolos_custom_config/main.js */
+article .config-control {
     min-width: 50%;
     max-width: 50%;
     border: 2px solid var(--md-primary-fg-color);

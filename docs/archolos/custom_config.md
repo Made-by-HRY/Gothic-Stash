@@ -9,10 +9,10 @@ The configuration will be based on the [latest release](https://github.com/Made-
 
 Only the last change matters, either enter it manually or select a resolution from the list.
 
-|                                        |
-|:--------------------------------------:|
-| [](){ #resolution-placeholder-input }  |
-| [](){ #resolution-placeholder-select } |
+|                                                         |
+|:-------------------------------------------------------:|
+|  [](){ data-setting="resolution" data-control="text" }  |
+| [](){ data-setting="resolution" data-control="select" } |
 
 
 ## Center Window
@@ -20,9 +20,9 @@ Only the last change matters, either enter it manually or select a resolution fr
 Maybe you want to play in a window, centered on your screen? To do that, provide your screen resolution below. 
 Based on that both the `WindowPosX` and `WindowPosY` in the `SystemPack.ini` will be calculated.
 
-|                                   |
-|:---------------------------------:|
-| [](){ #center-placeholder-input } |
+|                                         |
+|:---------------------------------------:|
+| [](){ data-setting="screenResolution" } |
 
 
 ## Mouse Settings
@@ -31,23 +31,23 @@ Using a new mouse with high pooling rate and high DPI? Then the default mouse se
 set the `Mouse sensitivity` to `3` and see how much better it is. Apart from that you could try to bypass the default system 
 altogether with [GRawInput](https://github.com/SaiyansKing/GRawInput/releases/latest).
 
-|                           |                                        |
-|:--------------------------|---------------------------------------:|
-| Mouse sensitivity         | [](){ #mouse-placeholder-sensitivity } |
-| Horizontal rotation scale |    [](){ #mouse-placeholder-rotation } |
-| Mouse smoothing           |   [](){ #mouse-placeholder-smoothing } |
+|                           |                                           |
+|:--------------------------|------------------------------------------:|
+| Mouse sensitivity         |   [](){ data-setting="mouseSensitivity" } |
+| Horizontal rotation scale | [](){ data-setting="mouseRotationScale" } |
+| Mouse smoothing           |     [](){ data-setting="mouseSmoothing" } |
 
 
 ## Miscellaneous Settings
 
 Some other settings that you might like to change.
 
-|                                     |                                   |
-|:------------------------------------|----------------------------------:|
-| Maximal number of inventory columns | [](){ #misc-placeholder-max-col } |
-| Show white weapons trails           |  [](){ #misc-placeholder-trails } |
-| Hide focus of empty mobs            |   [](){ #misc-placeholder-focus } |
-| Hide item pickup animation          |    [](){ #misc-placeholder-anim } |
+|                                     |                                          |
+|:------------------------------------|-----------------------------------------:|
+| Maximal number of inventory columns |     [](){ data-setting="invMaxColumns" } |
+| Show white weapons trails           |  [](){ data-setting="showWeaponTrails" } |
+| Hide focus of empty mobs            |         [](){ data-setting="hideFocus" } |
+| Hide item pickup animation          | [](){ data-setting="hideTakeAnimation" } |
 
 
 ## Download ZIP
@@ -61,4 +61,4 @@ so it might take some time.
 <!--suppress ALL warnings / errors -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.js" integrity="sha512-3FKAKNDHbfUwAgW45wNAvfgJDDdNoTi5PZWU7ak3Xm0X8u0LbDBWZEyPklRebTZ8r+p0M2KIJWDYZQjDPyYQEA==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.js" integrity="sha512-B+gr+zLWg81qxVwvtYwKrmjvQtZKD/GGFF7jD80OfzbqFw+NsbS5faEqpCO7Q7oRw1bYi0+WLJf54j8Vm7NADw==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-<script src="../assets/javascripts/archolos_custom_config.js"></script>
+<script type="module" src="../assets/javascripts/archolos_custom_config/main.js"></script>

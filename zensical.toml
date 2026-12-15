@@ -23,7 +23,7 @@ nav = [
 
 [project.theme]
 # "modern" is Zensical's own look, "classic" mimics Material for MkDocs.
-# Both share the same markup, so extra.js / extra.css / archolos_custom_config.js work with either.
+# Both share the same markup, so extra.js / extra.css / archolos_custom_config/*.js work with either.
 variant = "modern"
 language = "en"
 features = ["navigation.indexes"]
@@ -50,7 +50,7 @@ toggle.name = "Switch to light mode"
 # Natively reimplemented by Zensical (mkdocs-minify-plugin options), no extra package needed.
 # Listed files are emitted as *.min.js / *.min.css and only extra_javascript / extra_css
 # references are updated. So don't list files referenced from raw HTML in pages
-# (e.g. archolos_custom_config.js), or that reference breaks.
+# (e.g. archolos_custom_config/*.js), or that reference breaks.
 [project.plugins.minify]
 minify_html = true
 minify_js = true
