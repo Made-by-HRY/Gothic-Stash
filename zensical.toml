@@ -46,5 +46,17 @@ accent = "light green"
 toggle.icon = "material/brightness-2"
 toggle.name = "Switch to light mode"
 
+# Natively reimplemented by Zensical (mkdocs-minify-plugin options), no extra package needed.
+# Listed files are emitted as *.min.js / *.min.css and only extra_javascript / extra_css
+# references are updated. So don't list files referenced from raw HTML in pages
+# (e.g. archolos_custom_config.js), or that reference breaks.
+[project.plugins.minify]
+minify_html = true
+minify_js = true
+minify_css = true
+js_files = ["assets/javascripts/extra.js"]
+css_files = ["assets/stylesheets/extra.css"]
+htmlmin_opts.remove_comments = true
+
 [project.markdown_extensions.tables]
 [project.markdown_extensions.attr_list]

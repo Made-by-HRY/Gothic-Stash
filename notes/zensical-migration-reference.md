@@ -27,6 +27,17 @@ After the first successful deploy, the old `gh-pages` branch can be deleted.
 - `theme.name` `material` / `zensical` both map to the built-in theme. The default variant is `modern`.
 - `docs_dir` must be relative and `site_dir` must be inside the project root, which is the folder
   of the config file. That is why `build_docs.py` stages each language in its own folder with its own config.
+- **Plugins are matched against a fixed allow-list** (`_PLUGIN_UNSUPPORTED_OPTIONS` in `zensical/config.py`).
+  Supported plugins are reimplemented inside Zensical, so their Python packages are *not* installed.
+  Anything not on the list is dropped silently, even with `--strict`.
+- **minify**: `mkdocs-minify-plugin` is supported natively, with the full option set
+  (`minify_html/js/css`, `minify_inline_js/css`, `js_files`, `css_files`, `cache_safe`, `htmlmin_opts`).
+  The engine is Rust inside the Zensical binary (SWC for CSS, OXC for JS). Files in `js_files`/`css_files`
+  are emitted as `*.min.js`/`*.min.css`, and the originals are removed from the output. Only
+  `extra_javascript`/`extra_css` references are updated, so files loaded from raw HTML in pages must not be listed.
+- **minify_html** (`mkdocs-minify-html-plugin`, the Rust `minify-html` based one) is **not supported**.
+  It is not on the allow-list and was verified to be silently ignored (output not minified, no warning).
+  It isn't needed, because the built-in `minify` already runs natively.
 - CLI: `zensical build [-f CONFIG] [-c/--clean] [-s/--strict]`, `zensical serve`, `zensical new`.
 - The Material DOM is unchanged in the `classic` variant (`.md-sidebar__inner`, `article.md-content__inner`,
   runtime `md-typeset__table` wrapper), so `extra.js`, `extra.css` and `archolos_custom_config.js` work as before.
