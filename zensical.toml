@@ -59,5 +59,14 @@ js_files = ["assets/javascripts/extra.js"]
 css_files = ["assets/stylesheets/extra.css"]
 htmlmin_opts.remove_comments = true
 
+# Self-hosts external assets (Google Fonts, cdnjs scripts, images) under assets/external/.
+# Natively reimplemented by Zensical, needs network access during the build (works in CI).
+# Excluded:
+# - unpkg.com: optional theme features (mermaid, pyodide, ace, glightbox) that are lazy-loaded
+#   only when used, and this site doesn't use them
+# - GitHub badges: must stay live, a downloaded copy would freeze the build-time status
+[project.plugins.privacy]
+assets_exclude = ["unpkg.com/*", "github.com/*/badge.svg"]
+
 [project.markdown_extensions.tables]
 [project.markdown_extensions.attr_list]

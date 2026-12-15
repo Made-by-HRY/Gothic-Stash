@@ -159,3 +159,5 @@ cython_debug/
 
 # ZIP artifacts
 /*.zip
+# Local experiments (see notes/)
+/notes/experiments/

@@ -38,6 +38,29 @@ After the first successful deploy, the old `gh-pages` branch can be deleted.
 - **minify_html** (`mkdocs-minify-html-plugin`, the Rust `minify-html` based one) is **not supported**.
   It is not on the allow-list and was verified to be silently ignored (output not minified, no warning).
   It isn't needed, because the built-in `minify` already runs natively.
+- **privacy**: **enabled** 2026-12-15 with `assets_exclude = ["unpkg.com/*", "github.com/*/badge.svg"]`.
+  At the same time the config page moved to JSZip 3.10.2 `jszip.min.js` (SRI checked against the cdnjs API
+  and the npm dist). FileSaver.js 2.0.5 is still the latest version.
+  Builds without network log privacy download warnings, and `--strict` turns those into failures. CI has network.
+  Supported natively with Material's options
+  (`assets`, `assets_fetch_dir`, `assets_include`/`assets_exclude`, `links`, `cache_dir`, ...).
+  Exclude patterns match `host/path` without the scheme (e.g. `unpkg.com/*`), verified offline.
+  External assets it picks up on this site:
+  - cdnjs `jszip` 3.10.1 + `FileSaver.js` 2.0.5 (custom config page)
+  - Google Fonts CSS for Inter / JetBrains Mono (every page, `modern` variant)
+  - Steam UGC screenshot in `archolos/technical_faq.md`
+  - GitHub Actions badges on `index.md`. Self-hosting them would freeze the status at build time → exclude.
+  - unpkg URLs inside the theme bundle (mermaid, pyodide, ace, glightbox), loaded lazily only when a
+    feature is used, and none are used here. Without an exclude they'd be downloaded for nothing.
+  Not covered: the repo stats widget fetches `api.github.com` at runtime in the visitor's browser.
+  **Verified with a local mirror** (experiment in `notes/experiments/privacy/`, git-ignored): the plugin
+  downloads the scripts to `assets/external/<host>/<path>` and rewrites `src` to the local copy, keeping
+  `integrity` / `crossorigin` / `referrerpolicy`. The copies are byte-identical (SHA-512 matches), the browser
+  accepts them, and the config tool builds the full 73-file ZIP from the self-hosted libraries.
+  Gotcha: the host becomes a folder name, so a URL with a port (`host:8080`) fails on Windows (`os error 123`).
+  This doesn't matter for real CDN URLs.
+  Local sandbox: Zensical (and Python in general) has no outbound network here, only PowerShell does.
+  So local experiments need a mirror on `127.0.0.1:80`, while CI downloads normally.
 - CLI: `zensical build [-f CONFIG] [-c/--clean] [-s/--strict]`, `zensical serve`, `zensical new`.
 - **Theme variant: now `modern`** (switched 2026-12-15). `classic` and `modern` produce almost identical HTML.
   The same Material class names are used (`.md-sidebar__inner`, `nav > ul` with `md-nav__toggle` checkboxes,
