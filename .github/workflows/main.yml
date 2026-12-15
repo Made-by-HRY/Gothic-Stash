@@ -26,6 +26,14 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - uses: actions/setup-node@v6
+        with:
+          node-version: lts/*
+
+      # The page builds the same files in the browser, so its scripts must pass too
+      - name: Run JS Tests
+        run: npm test
+
       - uses: astral-sh/setup-uv@v7
 
       # The scripts only use the standard library, no need to install the project

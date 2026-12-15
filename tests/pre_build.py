@@ -51,6 +51,18 @@ the path can end with a `/*` to include only the files within the directory with
 """
 
 
+def _section_keys(path: str) -> set[tuple[str, str]]:
+    """(SECTION, key) pairs of an INI file, upper/lower-cased."""
+    keys, section = set(), ""
+    with open(path, "rb") as file:
+        for line in file.read().decode("cp1250").splitlines():
+            if header := re.match(r"^\s*\[([^\]]+)\]", line):
+                section = header[1].strip().upper()
+            elif key := re.match(r"^\s*([^;=\s][^=]*?)\s*=", line):
+                keys.add((section, key[1].lower()))
+    return keys
+
+
 class PreBuildTest(unittest.TestCase):
     """
     PreBuildTest TestCase Class
@@ -85,16 +97,15 @@ class PreBuildTest(unittest.TestCase):
         variants = config["variants"]
         self.assertIn(config["default"], variants)
         for name, variant in variants.items():
-            for path, values in variant["ini"].items():
+            for path, sections in variant["ini"].items():
                 source = os.path.join(self.archolos_root, *path.split("/"))
                 self.assertTrue(os.path.isfile(source), msg=f"{name}: '{path}' doesn't exist")
-                with open(source, "rb") as file:
-                    data = file.read()
-                for key in values:
-                    self.assertRegex(
-                        data, re.compile(rb"^[ \t]*" + re.escape(key.encode()) + rb"=", re.I | re.M),
-                        msg=f"{name}: key '{key}' not in '{path}'",
-                    )
+                keys = _section_keys(source)
+                for section, values in sections.items():
+                    for key in values:
+                        self.assertIn(
+                            (section.upper(), key.lower()), keys, msg=f"{name}: [{section}] {key} not in '{path}'"
+                        )
         for artifact in ZIP_ARTIFACTS:
             if artifact.get("variant"):
                 self.assertIn(artifact["variant"], variants, msg=artifact["name"])

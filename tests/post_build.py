@@ -43,10 +43,11 @@ class PostBuildTest(unittest.TestCase):
             if not artifact.get("variant"):
                 continue
             with zipfile.ZipFile(os.path.join(ROOT_DIR, artifact["name"])) as zip_file:
-                for path, values in variants[artifact["variant"]]["ini"].items():
+                for path, sections in variants[artifact["variant"]]["ini"].items():
                     data = zip_file.read(path)
-                    for key, value in values.items():
-                        self.assertIn(f"\r\n{key}={value}\r\n".encode(), data, msg=f"{artifact['name']}: {path}")
+                    for values in sections.values():
+                        for key, value in values.items():
+                            self.assertIn(f"\r\n{key}={value}\r\n".encode(), data, msg=f"{artifact['name']}: {path}")
 
 
 if __name__ == "__main__":

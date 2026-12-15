@@ -19,11 +19,16 @@
  * Entry fields:
  *   default   initial value
  *   controls  { name: controlFactory } from controls.js, first one is the default control
- *   ini       (value, allValues) => { IniKey: value }, written into every patched INI file.
+ *   ini       (value, allValues) => { SECTION: { IniKey: value } }, written into every patched INI file
+ *             that has the key in that section (other sections are never touched, see ini.js).
  *             Booleans become 1/0, fractional numbers get 2 decimals.
  *   tag       (value, allValues) => string, part of the ZIP file name (in the order of this object)
  *   plugins   (value, allValues) => [pluginId], Union plugin sections (PLUGINS in sources.js) appended
  *             to their file before the INI values are written, so `ini` can target plugin keys too.
+ *
+ * Plugin fields don't need entries here: plugin_fields_table() in the Markdown places
+ * `[data-ini-field="SECTION/Key"]` placeholders, see plugin_fields.js.
+ * `[data-visible-if="settingKey"]` elements are only shown while that setting is truthy.
  */
 import { checkbox, numberInput, resolutionSelect, resolutionText } from "./controls.js";
 
@@ -43,10 +48,8 @@ export const SETTINGS = {
             select: resolutionSelect(RESOLUTIONS),
         },
         ini: ({ width, height }) => ({
-            zVidResFullscreenX: width,
-            zVidResFullscreenY: height,
-            Width: width,
-            Height: height,
+            VIDEO: { zVidResFullscreenX: width, zVidResFullscreenY: height },   // Gothic.ini
+            Display: { Width: width, Height: height },                          // GD3D11/UserSettings.ini
         }),
         tag: ({ width, height }) => `R${width}x${height}`,
     },
@@ -54,21 +57,21 @@ export const SETTINGS = {
     mouseSensitivity: {
         default: 0.5,
         controls: { number: numberInput({ step: 0.5, min: 0 }) },
-        ini: value => ({ mouseSensitivity: value }),
+        ini: value => ({ GAME: { mouseSensitivity: value } }),
         tag: value => `MS${value.toFixed(2)}`,
     },
 
     mouseRotationScale: {
         default: 2.0,
         controls: { number: numberInput({ step: 0.5, min: 0 }) },
-        ini: value => ({ zMouseRotationScale: value }),
+        ini: value => ({ ENGINE: { zMouseRotationScale: value } }),
         tag: value => `MR${value.toFixed(2)}`,
     },
 
     mouseSmoothing: {
         default: 3,
         controls: { number: numberInput({ min: 0, integer: true }) },
-        ini: value => ({ zSmoothMouse: value }),
+        ini: value => ({ ENGINE: { zSmoothMouse: value } }),
         tag: value => `MA${value}`,
     },
 
@@ -78,7 +81,7 @@ export const SETTINGS = {
         controls: { text: resolutionText({ optional: true, placeholderFrom: "resolution" }) },
         ini: (screen, { resolution }) => {
             const { x, y } = centeredWindowPosition(screen, resolution);
-            return { WindowPosX: x, WindowPosY: y };
+            return { DEBUG: { WindowPosX: x, WindowPosY: y } };   // SystemPack.ini
         },
         tag: (screen, { resolution }) => {
             const { x, y } = centeredWindowPosition(screen, resolution);
@@ -89,28 +92,28 @@ export const SETTINGS = {
     invMaxColumns: {
         default: 5,
         controls: { number: numberInput({ min: 0, integer: true }) },
-        ini: value => ({ invMaxColumns: value }),
+        ini: value => ({ GAME: { invMaxColumns: value } }),
         tag: value => `I${value}`,
     },
 
     showWeaponTrails: {
         default: false,
         controls: { checkbox: checkbox() },
-        ini: value => ({ zShowWeaponTrails: value }),
+        ini: value => ({ GAME: { zShowWeaponTrails: value } }),
         tag: value => `WT${Number(value)}`,
     },
 
     hideFocus: {
         default: false,
         controls: { checkbox: checkbox() },
-        ini: value => ({ HideFocus: value }),
+        ini: value => ({ PARAMETERS: { HideFocus: value } }),   // SystemPack.ini
         tag: value => `HF${Number(value)}`,
     },
 
     hideTakeAnimation: {
         default: false,
         controls: { checkbox: checkbox() },
-        ini: value => ({ No_Take_Anim: value }),
+        ini: value => ({ PARAMETERS: { No_Take_Anim: value } }),   // SystemPack.ini
         tag: value => `NA${Number(value)}`,
     },
 

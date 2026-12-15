@@ -1,6 +1,6 @@
 # Base (English) configuration.
 # Translations in docs_i18n/<lang>/ are built by build_docs.py, which derives a
-# per-language config from this file. See notes/i18n-structure.md.
+# per-language config from this file. See notes/i18n.md.
 
 [project]
 site_name = "Gothic-Stash"
@@ -80,3 +80,9 @@ on_undefined = "strict"
 
 [project.markdown_extensions.tables]
 [project.markdown_extensions.attr_list]
+# Admonitions (!!!), collapsible blocks (???) and Markdown inside HTML blocks, which annotations need
+# (plugin_fields_table() in macros/ wraps its table in <div class="annotate" markdown>)
+[project.markdown_extensions.admonition]
+[project.markdown_extensions."pymdownx.details"]
+[project.markdown_extensions."pymdownx.superfences"]
+[project.markdown_extensions.md_in_html]

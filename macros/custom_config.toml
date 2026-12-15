@@ -45,6 +45,64 @@ pl = "QuickLoot"
 en = "MarvinHelper"
 pl = "MarvinHelper"
 
+# [notes.<row>]   Optional annotation (tooltip) of a settings_table() row per language, Markdown allowed.
+#                 icon: shown in the row before the annotation marker (all languages).
+
+[notes.invMaxColumns]
+icon = "⚠️"
+en = "⚠️ More inventory columns can degrade performance, especially in big inventories like traders' or chests. Increase it gradually and lower it again if opening the inventory gets slow."
+pl = "⚠️ Więcej kolumn w ekwipunku może pogorszyć wydajność, szczególnie przy dużych ekwipunkach, np. handlarzy lub skrzyń. Zwiększaj ją stopniowo i zmniejsz z powrotem, jeśli otwieranie ekwipunku zacznie zwalniać."
+
+# [plugins.<id>]  plugin_fields_table(<id>), <id> is a key of PLUGINS in archolos_custom_config/sources.js.
+#   template      section template in docs/assets/sources/archolos_plugins/, lists the fields and defaults
+#   setting       checkbox setting that shows the table (data-visible-if)
+#   title         per language
+#   fields.<Key>  optional: control = "checkbox" | "select" | "text" and the description per language.
+#                 Without it the control and description come from the template's `; ...` comments.
+#                 QuickLoot and MarvinHelper write no comments, their descriptions here are inferred
+#                 from the key names, unclear keys have none.
+
+[plugins.zUtilities]
+template = "zutilities.ini"
+setting = "pluginZUtilities"
+title = { en = "zUtilities settings", pl = "Ustawienia zUtilities" }
+
+[plugins.quickLoot]
+template = "quickloot.ini"
+setting = "pluginQuickLoot"
+title = { en = "QuickLoot settings", pl = "Ustawienia QuickLoot" }
+
+[plugins.quickLoot.fields]
+LootItems = { control = "checkbox", en = "Quick loot items lying in the world" }
+LootNpcs = { control = "checkbox", en = "Quick loot bodies" }
+LootContainers = { control = "checkbox", en = "Quick loot chests and other containers" }
+LootInDanger = { control = "checkbox", en = "Allow quick looting while enemies are near" }
+LootNpcSafe = { control = "checkbox" }
+Key = { en = "Keys for quick looting, separated by `,`" }
+AnimatedText = { control = "checkbox", en = "Animate the text of looted items" }
+ForceAmountInfo = { control = "checkbox", en = "Always show the amount of looted items" }
+TextColorARGB = { en = "Color of the loot text, format A|R|G|B" }
+
+[plugins.marvinHelper]
+template = "marvinhelper.ini"
+setting = "pluginMarvinHelper"
+title = { en = "MarvinHelper settings", pl = "Ustawienia MarvinHelper" }
+
+[plugins.marvinHelper.fields]
+ConsoleKeepHistoryCase = { control = "checkbox", en = "Keep the letter case of commands in the console history" }
+ExecuteStartupScript = { control = "checkbox", en = "Run the startup script when the game starts" }
+ActivateMarvinMode = { control = "checkbox", en = "Activate the Marvin (debug) mode when the game starts" }
+ConsoleFreezePlayer = { control = "checkbox", en = "Freeze the player while the console is open" }
+ConsoleShowHints = { control = "checkbox", en = "Show command hints in the console" }
+ConsoleEditItemAmount = { control = "checkbox" }
+ActivateParserExtenderExternals = { control = "checkbox" }
+KeySelectionPrev = { en = "Keys selecting the previous hint, separated by `,`" }
+KeySelectionNext = { en = "Keys selecting the next hint, separated by `,`" }
+KeySelectionInsert = { en = "Keys inserting the selected hint, separated by `,`" }
+KeyConsoleToggle = { en = "Keys opening the console, separated by `,`, `+` combines keys" }
+KeyConsoleDeleteWord = { en = "Keys deleting the last word, separated by `,`, `+` combines keys" }
+ChangeSelectionThrottleMs = { en = "Delay in milliseconds between hint selection changes while a key is held" }
+
 [[scripts]]
 src = "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.2/jszip.min.js"
 integrity = "sha512-/ICos1xr6gGjsbC2d7Z6D0hmKAnNbkCv5Pp803Q75xgHowbEcgI4CVOHMHUux/ZorCuod6dzuJOjfNoCKV0tRw=="

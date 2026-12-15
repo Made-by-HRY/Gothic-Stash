@@ -48,6 +48,14 @@ Their texts (e.g. quick save messages) are still added by the game, in the langu
 
 {{ settings_table("pluginZUtilities", "pluginQuickLoot", "pluginMarvinHelper") }}
 
+The settings of a selected plugin appear below, prefilled with its defaults.
+
+{{ plugin_fields_table("zUtilities") }}
+
+{{ plugin_fields_table("quickLoot") }}
+
+{{ plugin_fields_table("marvinHelper") }}
+
 
 ## Download ZIP
 

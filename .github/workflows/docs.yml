@@ -24,6 +24,11 @@ jobs:
     steps:
       - uses: actions/configure-pages@v6
       - uses: actions/checkout@v7
+      # Custom config page scripts (tests/js/, Node's built-in test runner, no dependencies)
+      - uses: actions/setup-node@v6
+        with:
+          node-version: lts/*
+      - run: npm test
       - uses: astral-sh/setup-uv@v7
       - run: uv sync --locked
       # Builds docs/ (en) into site/ and docs/ + docs_i18n/<lang>/ into site/<lang>/

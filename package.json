@@ -1,0 +1,8 @@
+{
+    "private": true,
+    "description": "Only for the JS tests of the custom config page (tests/js/), no dependencies.",
+    "type": "module",
+    "scripts": {
+        "test": "node --test \"tests/js/*.test.mjs\""
+    }
+}

@@ -8,7 +8,7 @@ Zensical builds one language per run, so every language is built separately:
   into `site/<code>/`. Files missing in `docs_i18n/<code>/` fall back to English.
 
 Languages, their display names and nav title translations live in
-`docs_i18n/languages.toml`. See `notes/i18n-structure.md` for the rationale.
+`docs_i18n/languages.toml`. See `notes/i18n.md` for the rationale.
 
 Usage:
     uv run python build_docs.py [--strict] [LANG ...]

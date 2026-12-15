@@ -22,14 +22,39 @@ def load_variants() -> dict:
         return json.load(file)["variants"]
 
 
-def patch_ini(data: bytes, values: dict[str, str]) -> bytes:
-    """Replace the value of `Key=...` lines (case-insensitive), like patchIni() in the page JS. Other bytes are kept."""
-    for key, value in values.items():
-        pattern = re.compile(rb"^[ \t]*" + re.escape(key.encode("ascii")) + rb"=[^\r\n]*", re.IGNORECASE | re.MULTILINE)
-        data, count = pattern.subn(f"{key}={value}".encode("ascii"), data)
-        if not count:
-            raise ValueError(f"Key '{key}' not found")
-    return data
+SECTION_HEADER = re.compile(rb"^[ \t]*\[([^\]]+)\]")
+
+
+def split_sections(data: bytes) -> list[tuple[str | None, list[bytes]]]:
+    """Lines before the first section (name None), then one block per `[SECTION]` (upper-cased name)."""
+    blocks: list[tuple[str | None, list[bytes]]] = [(None, [])]
+    for line in data.split(b"\n"):
+        if header := SECTION_HEADER.match(line):
+            blocks.append((header[1].strip().decode("latin-1").upper(), []))
+        blocks[-1][1].append(line)
+    return blocks
+
+
+def patch_ini(data: bytes, values: dict[str, dict[str, str]]) -> bytes:
+    """
+    Replace `Key=...` lines, every section only with its own values ({ SECTION: { Key: value } }),
+    like patchIni() in the page JS (ini.js). Case-insensitive, other bytes (line endings, encoding) are kept.
+    """
+    by_section = {section.upper(): section_values for section, section_values in values.items()}
+    blocks = split_sections(data)
+    for name, lines in blocks:
+        for key, value in by_section.get(name, {}).items():
+            pattern = re.compile(rb"^[ \t]*" + re.escape(key.encode("ascii")) + rb"[ \t]*=[^\r\n]*", re.IGNORECASE)
+            replacement = f"{key}={value}".encode("cp1250")
+            hits = [i for i, line in enumerate(lines) if pattern.match(line)]
+            if not hits:
+                raise ValueError(f"[{name}] {key} not found")
+            for i in hits:
+                lines[i] = pattern.sub(lambda _: replacement, lines[i])
+    found = {name for name, _ in blocks}
+    if missing := set(by_section) - found:
+        raise ValueError(f"Sections not found: {sorted(missing)}")
+    return b"\n".join(line for _, lines in blocks for line in lines)
 
 
 def create_zip_artifacts(*, artifacts: list[dict], variants: dict):

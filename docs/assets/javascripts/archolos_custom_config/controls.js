@@ -47,6 +47,33 @@ export function checkbox() {
     };
 }
 
+/** Free text input, the value is written as typed. */
+export function textInput() {
+    return ({ key, store }) => {
+        const input = document.createElement("input");
+        input.type = "text";
+        input.value = String(store.get(key) ?? "");
+        input.addEventListener("change", () => store.set(key, input.value.trim()));
+        return input;
+    };
+}
+
+/** Dropdown of fixed values, options: [{ value, label }]. */
+export function optionSelect(options) {
+    return ({ key, store }) => {
+        const select = document.createElement("select");
+        for (const { value, label } of options) {
+            const option = document.createElement("option");
+            option.value = value;
+            option.textContent = label === undefined || label === value ? value : `${value} – ${label}`;
+            select.append(option);
+        }
+        select.value = String(store.get(key));
+        select.addEventListener("change", () => store.set(key, select.value));
+        return select;
+    };
+}
+
 /**
  * Free text resolution input ("1920x1080").
  * optional:        an empty input resets the value to null

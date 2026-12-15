@@ -48,6 +48,14 @@ Ich teksty (np. komunikaty szybkiego zapisu) i tak doda gra, w języku twojej we
 
 {{ settings_table("pluginZUtilities", "pluginQuickLoot", "pluginMarvinHelper") }}
 
+Ustawienia wybranego pluginu pojawią się poniżej, z wypełnionymi domyślnymi wartościami.
+
+{{ plugin_fields_table("zUtilities") }}
+
+{{ plugin_fields_table("quickLoot") }}
+
+{{ plugin_fields_table("marvinHelper") }}
+
 
 ## Pobierz ZIP
 
