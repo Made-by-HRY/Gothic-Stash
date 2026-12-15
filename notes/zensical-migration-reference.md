@@ -3,7 +3,35 @@
 Gathered 2026-12-15. Zensical is changing quickly, so re-check the facts below before relying on them.
 See also: [i18n-structure.md](i18n-structure.md).
 
-## Current state of this repo (starting point)
+## Migration status (2026-12-15)
+
+Done, using Zensical 0.1.6, managed with uv:
+- `pyproject.toml` + `uv.lock` (dev group: `zensical`, `tomli-w`) replace `requirements.txt`.
+- `zensical.toml` replaces `mkdocs.yml` (theme `variant = "classic"`).
+- Content restructured into `docs/` + `docs_i18n/<lang>/` and built by `build_docs.py`. See [i18n-structure.md](i18n-structure.md).
+- `.github/workflows/docs.yml` now deploys through GitHub Pages Actions instead of `mkdocs gh-deploy`.
+
+Still needs a manual step: **Repo Settings → Pages → Source → "GitHub Actions"**.
+After the first successful deploy, the old `gh-pages` branch can be deleted.
+
+### Gotchas found while migrating (verified)
+- **Raw HTML relative URLs are rewritten as relative to the .md file**, like Markdown links.
+  MkDocs left them untouched, so they used to be relative to the page URL.
+  `<script src="../../assets/...">` in `archolos/custom_config.md` became `../../../assets/...`
+  (broken). The fix is to write it relative to the source file: `../assets/...`.
+  URLs computed in JS at runtime (e.g. `gUrlPrefix`) are not rewritten and are still relative to the page URL.
+- Unknown plugins (e.g. `i18n`) are **silently ignored**. Search is built in and enabled by default
+  (options: `enabled`, `separator`).
+- With `markdown_extensions` set, `toc` and `tables` are always added. Without it, Zensical
+  applies its own larger default set.
+- `theme.name` `material` / `zensical` both map to the built-in theme. The default variant is `modern`.
+- `docs_dir` must be relative and `site_dir` must be inside the project root, which is the folder
+  of the config file. That is why `build_docs.py` stages each language in its own folder with its own config.
+- CLI: `zensical build [-f CONFIG] [-c/--clean] [-s/--strict]`, `zensical serve`, `zensical new`.
+- The Material DOM is unchanged in the `classic` variant (`.md-sidebar__inner`, `article.md-content__inner`,
+  runtime `md-typeset__table` wrapper), so `extra.js`, `extra.css` and `archolos_custom_config.js` work as before.
+
+## State of this repo before the migration
 
 - `requirements.txt`: `mkdocs-material<9.1`, `mkdocs-static-i18n<0.54` (both quite old).
 - `mkdocs.yml`: theme `material`, light/dark palette toggle (green / light green),
@@ -53,11 +81,14 @@ See also: [i18n-structure.md](i18n-structure.md).
 ### zensical.toml basics (if/when converting)
 - Everything goes under `[project]`: `site_name` (required), `site_url`, `docs_dir` (cannot be `.`), `site_dir`,
   `use_directory_urls`, `exclude_docs`, `not_in_nav`, `dev_addr`, `watch`, `[project.extra]`, `[project.theme]`.
-- Still to look up: TOML form of `nav`, `extra_css`/`extra_javascript`, `markdown_extensions`, palette, features.
+- See the root `zensical.toml` for working TOML forms of `nav`, `extra_css`/`extra_javascript`,
+  `[project.markdown_extensions.<name>]`, `[[project.theme.palette]]` with `toggle.*`, and `features`.
 
 ### Publishing to GitHub Pages
 - Repo setting: Pages source must be **GitHub Actions** (not the `gh-pages` branch).
-- Official workflow, as summarised from the docs page (check action versions on the page):
+- Official workflow from the docs page is below. The action versions were checked against the
+  GitHub tags on 2026-12-15. This repo's `docs.yml` uses `astral-sh/setup-uv@v7` + `uv sync --locked`
+  instead of setup-python + pip.
   ```yaml
   name: Documentation
   on:
@@ -88,26 +119,19 @@ See also: [i18n-structure.md](i18n-structure.md).
           id: deployment
   ```
 - The docs advise against CI caches for now.
-- For this repo: keep the `build-zip:` skip condition, and add the per-language merge and build step
-  from the i18n note before `upload-pages-artifact`.
+- This repo keeps the `build-zip:` skip condition and adds `workflow_dispatch` + a `pages` concurrency group.
 
 ### Install
 - `pip install zensical` (venv recommended), or `uv add --dev zensical`. The uv symlink link mode is not supported.
 
-## Suggested migration order (from the official migration guide's approach)
-1. Install Zensical locally and run `zensical build` / `zensical serve` against the current config. Compare the output.
-2. Restructure the content to `docs/` + `docs_i18n/<lang>/` and write the CI merge/build script.
-3. Replace `docs.yml` with the Pages workflow and switch the repo Pages source to GitHub Actions.
-4. Remove `mkdocs-static-i18n` and old pins. Optionally convert to `zensical.toml`.
-
 ## Still to look up
-- [ ] Plugin compatibility list: does built-in `search` work as-is? (the plugins page returned 404)
-- [ ] Python Markdown extensions list: confirm `tables`, `attr_list` (the page returned 404)
-- [ ] CLI reference: `zensical build -f <config>` for per-language configs? (the page returned 404)
-- [ ] Navigation page (`/setup/navigation/`): `navigation.indexes` support, TOML nav syntax
-- [ ] Colors/palette page: palette toggle syntax
-- [ ] FAQ (the page returned 404)
-- [ ] Zensical GitHub issues/roadmap for i18n
+- [ ] Zensical GitHub issues/roadmap for i18n (a native solution could replace `build_docs.py`)
+- [ ] Does the language picker support staying on the current page (like `material_alternate` did)?
+- [ ] Should we try the `modern` variant? `extra.js`/`extra.css` would need re-checking against its markup.
+- [x] Search: built in, on by default (checked in the Zensical source).
+- [x] `tables`, `attr_list`: work (checked by a build).
+- [x] CLI `-f <config>`: exists. `build_docs.py` uses it for each language.
+- [x] TOML nav and palette syntax: working, see `zensical.toml`.
 
 ## Sources
 - https://zensical.org/compatibility/

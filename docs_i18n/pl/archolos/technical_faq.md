@@ -8,4 +8,4 @@ Nie szukaj dalej, trzymaj ten poradnik i miłej zabawy z rozwiązywaniem problem
 [Techniczne FAQ](https://steamcommunity.com/sharedfiles/filedetails/?id=2874729582){ .md-button .md-button--primary }  
 Autorstwa X4vv#6831
 
-Rozwiązywanie problemów nie sprawia przyjemności? Więc spróbuj szczęścia z [rekomendowaną konfiguracją](custom_config.en.md).
+Rozwiązywanie problemów nie sprawia przyjemności? Więc spróbuj szczęścia z [rekomendowaną konfiguracją](custom_config.md).

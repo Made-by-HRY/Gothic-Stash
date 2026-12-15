@@ -1,26 +1,35 @@
-name: MkDocs
+name: Docs
 on:
   push:
     branches:
       - main
-    paths:
-      - '**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
 
 jobs:
   deploy:
     if: ${{ !startsWith(github.event.head_commit.message, 'build-zip:') }}
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
-      - name: Install Checkout
-        uses: actions/checkout@v3
+      - uses: actions/configure-pages@v6
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+      - run: uv sync --locked
+      # Builds docs/ (en) into site/ and docs/ + docs_i18n/<lang>/ into site/<lang>/
+      - run: uv run python build_docs.py --strict
+      - uses: actions/upload-pages-artifact@v5
         with:
-          # Number of commits to fetch. 0 indicates all history.
-          # Default: 1
-          # 0 is needed for the update time plugin to work properly
-          fetch-depth: 1
-      - name: Install Python
-        uses: actions/setup-python@v4
-        with:
-          python-version: 3.11
-      - run: pip install -r requirements.txt
-      - run: mkdocs gh-deploy --remote-branch gh-pages --no-history --force --clean
+          path: site
+      - uses: actions/deploy-pages@v5
+        id: deployment

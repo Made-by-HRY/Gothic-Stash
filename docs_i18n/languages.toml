@@ -1,0 +1,25 @@
+# Languages built by build_docs.py.
+# The default language is built from docs/ into the site root.
+# Every other language is built from docs/ + docs_i18n/<code>/ into site/<code>/.
+# Files missing in docs_i18n/<code>/ fall back to the English ones from docs/.
+
+default = "en"
+
+[languages.en]
+name = "English"
+
+[languages.pl]
+name = "Polski"
+
+[languages.pl.nav]
+"Home" = "Strona Główna"
+"Custom Config" = "Konfiguracja Niestandardowa"
+"Technical FAQ" = "Techniczne FAQ"
+
+[languages.de]
+name = "Deutsch"
+
+[languages.de.nav]
+"Home" = "Startseite"
+"Custom Config" = "Benutzerdefinierte Konfiguration"
+"Technical FAQ" = "Technische FAQ"

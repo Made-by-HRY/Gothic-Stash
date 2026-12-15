@@ -1,0 +1,50 @@
+# Base (English) configuration.
+# Translations in docs_i18n/<lang>/ are built by build_docs.py, which derives a
+# per-language config from this file. See notes/i18n-structure.md.
+
+[project]
+site_name = "Gothic-Stash"
+site_url = "https://Made-by-HRY.github.io/Gothic-Stash/"
+repo_name = "Gothic-Stash"
+repo_url = "https://github.com/Made-by-HRY/Gothic-Stash/"
+docs_dir = "docs"
+site_dir = "site"
+
+extra_javascript = ["assets/javascripts/extra.js"]
+extra_css = ["assets/stylesheets/extra.css"]
+
+nav = [
+  { "Home" = "index.md" },
+  { "Archolos" = [
+    { "Custom Config" = "archolos/custom_config.md" },
+    { "Technical FAQ" = "archolos/technical_faq.md" },
+  ] },
+]
+
+[project.theme]
+# "classic" keeps the Material for MkDocs look; extra.js relies on its markup.
+variant = "classic"
+language = "en"
+features = ["navigation.indexes"]
+
+[project.theme.icon]
+repo = "fontawesome/brands/github"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: light)"
+scheme = "default"
+primary = "green"
+accent = "light green"
+toggle.icon = "material/brightness-7"
+toggle.name = "Switch to dark mode"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: dark)"
+scheme = "slate"
+primary = "green"
+accent = "light green"
+toggle.icon = "material/brightness-2"
+toggle.name = "Switch to light mode"
+
+[project.markdown_extensions.tables]
+[project.markdown_extensions.attr_list]

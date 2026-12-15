@@ -1,6 +1,6 @@
 # Niestandardowa Konfiguracja
 
-Chcesz uruchomić Archolos bez potrzeby rozwiązywania problemów z [FAQ](technical_faq.en.md)?
+Chcesz uruchomić Archolos bez potrzeby rozwiązywania problemów z [FAQ](technical_faq.md)?
 Więc użyj tej strony do wygenerowania sprawnej rekomendowanej konfiguracji, która powinna najprawdopodobniej rozwiązać wszystkie* twoje problemy.
 Konfiguracja będzie oparta o [najnowsze wydanie](https://github.com/Made-by-HRY/Gothic-Stash/releases/latest/).
 
@@ -60,4 +60,4 @@ Proszę, wykaż się cierpliwością, ponieważ program musi przygotować pliki 
 <!--suppress ALL warnings / errors -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.js" integrity="sha512-3FKAKNDHbfUwAgW45wNAvfgJDDdNoTi5PZWU7ak3Xm0X8u0LbDBWZEyPklRebTZ8r+p0M2KIJWDYZQjDPyYQEA==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.js" integrity="sha512-B+gr+zLWg81qxVwvtYwKrmjvQtZKD/GGFF7jD80OfzbqFw+NsbS5faEqpCO7Q7oRw1bYi0+WLJf54j8Vm7NADw==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-<script src="../../assets/javascripts/archolos_custom_config.js"></script>
+<script src="../assets/javascripts/archolos_custom_config.js"></script>

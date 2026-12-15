@@ -1,0 +1,11 @@
+[project]
+name = "gothic-stash"
+version = "0.1.0"
+requires-python = ">=3.13"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "tomli-w>=1.2.0",
+    "zensical>=0.1.6",
+]
