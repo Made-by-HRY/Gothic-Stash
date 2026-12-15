@@ -1,18 +1,36 @@
 """
 Test suite for Pre-Build Tests
 """
-import os
-import unittest
 import filecmp
+import json
+import os
+import re
+import unittest
 
 
 TESTS_DIR_PATH = os.path.abspath(os.path.dirname(__file__))
 ROOT_DIR = os.path.dirname(TESTS_DIR_PATH)
 SOURCES_DIR = os.path.join(ROOT_DIR, "docs", "assets", "sources")
+VARIANTS_FILE = os.path.join(SOURCES_DIR, "archolos_variants.json")
 
 ZIP_ARTIFACTS = [
     {
         "name": "TheChroniclesOfMyrtana-All.zip",
+        "variant": "en",
+        "paths": [
+            os.path.join(SOURCES_DIR, "archolos", "*"),
+        ],
+    },
+    {
+        "name": "TheChroniclesOfMyrtana-All-PL.zip",
+        "variant": "pl",
+        "paths": [
+            os.path.join(SOURCES_DIR, "archolos", "*"),
+        ],
+    },
+    {
+        "name": "TheChroniclesOfMyrtana-All-DE.zip",
+        "variant": "de",
         "paths": [
             os.path.join(SOURCES_DIR, "archolos", "*"),
         ],
@@ -27,6 +45,7 @@ ZIP_ARTIFACTS = [
 """
 A list of dicts, where each has `name` and `paths` keys.\n
 `name` represents the name of the artifact file\n
+`variant` (optional) is a key of the variants in archolos_variants.json, its fixed INI values are applied\n
 `paths` is a list of str paths to files that will be included in the zip
 the path can end with a `/*` to include only the files within the directory without creating the directory itself   
 """
@@ -56,6 +75,29 @@ class PreBuildTest(unittest.TestCase):
                     True,
                     msg=f"Files aren't equal:\nFile1: {root_file}\nFile2: {lang_file}",
                 )
+
+    def test_variants(self) -> None:
+        """
+        Every variant override targets an existing base file that has the key, and artifacts use known variants
+        """
+        with open(VARIANTS_FILE, encoding="utf-8") as file:
+            config = json.load(file)
+        variants = config["variants"]
+        self.assertIn(config["default"], variants)
+        for name, variant in variants.items():
+            for path, values in variant["ini"].items():
+                source = os.path.join(self.archolos_root, *path.split("/"))
+                self.assertTrue(os.path.isfile(source), msg=f"{name}: '{path}' doesn't exist")
+                with open(source, "rb") as file:
+                    data = file.read()
+                for key in values:
+                    self.assertRegex(
+                        data, re.compile(rb"^[ \t]*" + re.escape(key.encode()) + rb"=", re.I | re.M),
+                        msg=f"{name}: key '{key}' not in '{path}'",
+                    )
+        for artifact in ZIP_ARTIFACTS:
+            if artifact.get("variant"):
+                self.assertIn(artifact["variant"], variants, msg=artifact["name"])
 
     def test_valid_artifacts(self):
         self.assertIs(len(ZIP_ARTIFACTS) > 0, True, msg="ZIP Artifacts cannot be empty")

@@ -1,36 +1,71 @@
 name: Release
+# Builds the config ZIPs and publishes them as a new GitHub release with a new date tag.
+# Runs for commits on main whose message starts with `release:`, or manually.
+#
+# Releases are meant to be immutable (repo Settings > General > Releases > "Enable release immutability"):
+# a published release, its assets and its tag can't change. So the release is created as a draft,
+# the assets are attached, and only then it's published. An existing tag is never reused or moved,
+# a second release on the same day gets the tag `YYYY-MM-DD.2` and so on.
 on:
   push:
     branches:
       - main
-    paths:
-      - '**'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
-  build:
-    if: startsWith(github.event.head_commit.message, 'build-zip:')
+  release:
+    if: ${{ github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, 'release:') }}
     runs-on: ubuntu-latest
     steps:
-    - name: Install Checkout
-      uses: actions/checkout@v3
-    - name: Install Python
-      uses: actions/setup-python@v4
-      with:
-        python-version: 3.11
-    - name: Run Pre-Build Tests
-      run: python3 tests/pre_build.py
-    - name: Build artifacts
-      run: python3 release.py
-    - name: Run Post-Build Tests
-      run: python3 tests/post_build.py
-    - name: Set Date String
-      run: echo "date=$(date +'%Y-%m-%d')" >> $GITHUB_ENV
-    - name: Create Release with built artifacts
-      uses: ncipollo/release-action@v1
-      with:
-        artifacts: "./*.zip"
-        allowUpdates: true
-        artifactErrorsFailBuild: true
-        removeArtifacts: true
-        tag: ${{ env.date }}
-        token: ${{ secrets.REPO_TOKEN }}
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v7
+
+      # The scripts only use the standard library, no need to install the project
+      - name: Run Pre-Build Tests
+        run: uv run --no-project --python 3.13 python -m unittest tests/pre_build.py
+
+      - name: Build artifacts
+        run: uv run --no-project --python 3.13 python release.py
+
+      - name: Run Post-Build Tests
+        run: uv run --no-project --python 3.13 python -m unittest tests/post_build.py
+
+      - name: Pick a new tag
+        id: tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          base="$(date -u +'%Y-%m-%d')"
+          tag="$base"
+          n=1
+          while git ls-remote --exit-code --tags origin "refs/tags/$tag" > /dev/null || gh release view "$tag" > /dev/null 2>&1; do
+            n=$((n + 1))
+            tag="$base.$n"
+          done
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "Release tag: $tag"
+
+      - name: Create draft release with the artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          gh release create "$TAG" ./*.zip \
+            --draft \
+            --target "$GITHUB_SHA" \
+            --title "$TAG" \
+            --generate-notes
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: gh release edit "$TAG" --draft=false --latest

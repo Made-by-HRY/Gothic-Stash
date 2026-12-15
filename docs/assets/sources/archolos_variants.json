@@ -1,0 +1,25 @@
+{
+    "$comment": [
+        "Language variants of the base files in archolos/. Used by the custom config page (picked by the page language)",
+        "and by release.py (one full download ZIP per variant). Unknown languages use the default variant.",
+        "ini: { file path in the ZIP: { Key: value } }, values written over the base file (case-insensitive keys).",
+        "PLACEHOLDERS until the English 2.0 installer files exist: the base files are the Polish 2.0 installer files",
+        "with Polish_version=0, de only differs by the keyboard layout. See notes/archolos-2.0-config-diff.md."
+    ],
+    "default": "en",
+    "variants": {
+        "en": {
+            "ini": {}
+        },
+        "pl": {
+            "ini": {
+                "system/systempack.ini": { "Polish_version": "1" }
+            }
+        },
+        "de": {
+            "ini": {
+                "system/gothic.ini": { "keyboardLayout": "00000407" }
+            }
+        }
+    }
+}

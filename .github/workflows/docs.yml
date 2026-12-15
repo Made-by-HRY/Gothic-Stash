@@ -15,8 +15,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Also runs for `release:` commits: the page serves the same source files as the release ZIPs
   deploy:
-    if: ${{ !startsWith(github.event.head_commit.message, 'build-zip:') }}
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

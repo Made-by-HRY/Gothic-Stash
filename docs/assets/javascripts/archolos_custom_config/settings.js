@@ -22,6 +22,8 @@
  *   ini       (value, allValues) => { IniKey: value }, written into every patched INI file.
  *             Booleans become 1/0, fractional numbers get 2 decimals.
  *   tag       (value, allValues) => string, part of the ZIP file name (in the order of this object)
+ *   plugins   (value, allValues) => [pluginId], Union plugin sections (PLUGINS in sources.js) appended
+ *             to their file before the INI values are written, so `ini` can target plugin keys too.
  */
 import { checkbox, numberInput, resolutionSelect, resolutionText } from "./controls.js";
 
@@ -110,6 +112,25 @@ export const SETTINGS = {
         controls: { checkbox: checkbox() },
         ini: value => ({ No_Take_Anim: value }),
         tag: value => `NA${Number(value)}`,
+    },
+
+    // Union plugins: add the plugin's config section (with its default values) to Gothic.ini
+    pluginZUtilities: {
+        default: false,
+        controls: { checkbox: checkbox() },
+        plugins: value => (value ? ["zUtilities"] : []),
+    },
+
+    pluginQuickLoot: {
+        default: false,
+        controls: { checkbox: checkbox() },
+        plugins: value => (value ? ["quickLoot"] : []),
+    },
+
+    pluginMarvinHelper: {
+        default: false,
+        controls: { checkbox: checkbox() },
+        plugins: value => (value ? ["marvinHelper"] : []),
     },
 };
 

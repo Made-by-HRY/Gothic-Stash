@@ -1,0 +1,2 @@
+# Game config sources are shipped byte-for-byte (CRLF, Windows-1250), don't normalize them
+docs/assets/sources/** -text

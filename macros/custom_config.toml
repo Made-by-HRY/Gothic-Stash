@@ -33,6 +33,18 @@ pl = "Wyłącz podświetlenie pustych mobów"
 en = "Hide item pickup animation"
 pl = "Wyłącz animację podnoszenia przedmiotów"
 
+[labels.pluginZUtilities]
+en = "zUtilities"
+pl = "zUtilities"
+
+[labels.pluginQuickLoot]
+en = "QuickLoot"
+pl = "QuickLoot"
+
+[labels.pluginMarvinHelper]
+en = "MarvinHelper"
+pl = "MarvinHelper"
+
 [[scripts]]
 src = "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.2/jszip.min.js"
 integrity = "sha512-/ICos1xr6gGjsbC2d7Z6D0hmKAnNbkCv5Pp803Q75xgHowbEcgI4CVOHMHUux/ZorCuod6dzuJOjfNoCKV0tRw=="

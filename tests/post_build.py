@@ -1,9 +1,15 @@
 """
 Test suite for Post-Build Tests
 """
+import json
 import os
 import unittest
-from pre_build import ZIP_ARTIFACTS
+import zipfile
+
+try:
+    from pre_build import VARIANTS_FILE, ZIP_ARTIFACTS
+except ImportError:  # run as tests.post_build from the project root
+    from tests.pre_build import VARIANTS_FILE, ZIP_ARTIFACTS
 
 
 TESTS_DIR_PATH = os.path.abspath(os.path.dirname(__file__))
@@ -26,6 +32,21 @@ class PostBuildTest(unittest.TestCase):
                 True,
                 msg=f"The '{artifact_path}' doesn't exist",
             )
+
+    def test_variant_values(self) -> None:
+        """
+        Test that the language variant ZIPs contain their fixed INI values
+        """
+        with open(VARIANTS_FILE, encoding="utf-8") as file:
+            variants = json.load(file)["variants"]
+        for artifact in ZIP_ARTIFACTS:
+            if not artifact.get("variant"):
+                continue
+            with zipfile.ZipFile(os.path.join(ROOT_DIR, artifact["name"])) as zip_file:
+                for path, values in variants[artifact["variant"]]["ini"].items():
+                    data = zip_file.read(path)
+                    for key, value in values.items():
+                        self.assertIn(f"\r\n{key}={value}\r\n".encode(), data, msg=f"{artifact['name']}: {path}")
 
 
 if __name__ == "__main__":

@@ -4,6 +4,9 @@
  * `path` is relative to SOURCE_ROOT and is also the path inside the ZIP.
  * `patch: false` copies the file unchanged (no settings are applied).
  * `copies` are additional ZIP paths that receive the same content.
+ *
+ * Files are handled as raw bytes: the game INIs are Windows-1250 with CRLF line endings,
+ * and only the (ASCII) `Key=value` lines of applied settings are rewritten.
  */
 
 // Resolved relative to this module, so it doesn't depend on the page URL.
@@ -40,6 +43,25 @@ const ZEN_WORLDS = [
     "ARCHOLOS_VOLFZACKE.INI",
     "ARCHOLOS_ENDGAME.INI",
 ];
+
+/**
+ * Language variants (fixed per-file INI values over the base files), shared with release.py.
+ * Picked by the page language (`<html lang>`), see the file for details. Relative to SOURCE_ROOT.
+ */
+export const VARIANTS_FILE = "../archolos_variants.json";
+
+/**
+ * Union plugin sections the user can add. The game appends them with defaults on the first launch,
+ * adding them up front lets the user's settings target their keys. `section` is skipped when the
+ * target file already has it. `source` is relative to SOURCE_ROOT.
+ */
+const PLUGINS_ROOT = "../archolos_plugins/";
+
+export const PLUGINS = {
+    zUtilities: { file: `${SYSTEM}gothic.ini`, section: "ZUTILITIES", source: `${PLUGINS_ROOT}zutilities.ini` },
+    quickLoot: { file: `${SYSTEM}gothic.ini`, section: "UNION_QUICKLOOT", source: `${PLUGINS_ROOT}quickloot.ini` },
+    marvinHelper: { file: `${SYSTEM}gothic.ini`, section: "UNION_MARVINHELPER", source: `${PLUGINS_ROOT}marvinhelper.ini` },
+};
 
 export const SOURCE_FILES = [
     { path: `${SYSTEM}gothic.ini` },

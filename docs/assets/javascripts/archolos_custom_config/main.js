@@ -7,7 +7,7 @@
  * Requires JSZip and FileSaver.js (window.JSZip, window.saveAs) to be loaded by the page.
  */
 import { SETTINGS } from "./settings.js";
-import { SOURCE_FILES, SOURCE_ROOT, ZIP_NAME_PREFIX } from "./sources.js";
+import { PLUGINS, SOURCE_FILES, SOURCE_ROOT, VARIANTS_FILE, ZIP_NAME_PREFIX } from "./sources.js";
 
 const DEBUG = ["127.0.0.1", "localhost"].includes(window.location.hostname);
 const CONTROL_CLASS = "config-control";
@@ -97,7 +97,10 @@ function escapeRegExp(text) {
     return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-/** Replace `Key=...` lines for every key in the mapping, output uses CRLF line endings. */
+/**
+ * Replace `Key=...` lines for every key in the mapping, output uses CRLF line endings.
+ * `text` is a binary string (one char per byte), so any file encoding passes through unchanged.
+ */
 function patchIni(text, mapping, filePath) {
     const rules = Object.entries(mapping).map(([key, value]) => ({
         regex: new RegExp(`^[ \\t]*${escapeRegExp(key)}=.*`, "i"),
@@ -117,19 +120,57 @@ function patchIni(text, mapping, filePath) {
         .join("\r\n");
 }
 
+function collectPlugins(values) {
+    const ids = new Set();
+    for (const [key, setting] of Object.entries(SETTINGS)) {
+        for (const id of setting.plugins?.(values[key], values) ?? []) {
+            if (!PLUGINS[id]) {
+                throw new Error(`Setting '${key}' references unknown plugin '${id}'`);
+            }
+            ids.add(id);
+        }
+    }
+    return [...ids].map(id => PLUGINS[id]);
+}
+
+/** Append `[SECTION]` blocks (binary strings) that the file doesn't have yet. */
+function appendSections(text, blocks) {
+    for (const { section, content } of blocks) {
+        if (new RegExp(`^[ \\t]*\\[${escapeRegExp(section)}\\]`, "im").test(text)) {
+            if (DEBUG) console.debug(`[${section}] already present, not appended`);
+            continue;
+        }
+        if (text && !text.endsWith("\n")) {
+            text += "\r\n";
+        }
+        text += content;
+    }
+    return text;
+}
+
 // endregion
 
 // region ZIP
 
 const sourceCache = new Map();
 
+/** Bytes to a binary string (one char per byte), lossless for any encoding. */
+function toBinaryString(bytes) {
+    let text = "";
+    const chunk = 0x8000;
+    for (let i = 0; i < bytes.length; i += chunk) {
+        text += String.fromCharCode(...bytes.subarray(i, i + chunk));
+    }
+    return text;
+}
+
 function fetchSource(path) {
     if (!sourceCache.has(path)) {
-        const request = fetch(new URL(path, SOURCE_ROOT)).then(response => {
+        const request = fetch(new URL(path, SOURCE_ROOT)).then(async response => {
             if (!response.ok) {
                 throw new Error(`${response.status} ${response.url}`);
             }
-            return response.text();
+            return toBinaryString(new Uint8Array(await response.arrayBuffer()));
         });
         // Don't cache failures, so another click can retry
         request.catch(() => sourceCache.delete(path));
@@ -138,15 +179,47 @@ function fetchSource(path) {
     return sourceCache.get(path);
 }
 
-async function buildZip(values) {
+let variantsRequest;
+
+/** Language variant from archolos_variants.json, `{ ini: { filePath: { Key: value } } }`. */
+async function loadVariant(language) {
+    variantsRequest ??= fetch(new URL(VARIANTS_FILE, SOURCE_ROOT)).then(response => {
+        if (!response.ok) {
+            throw new Error(`${response.status} ${response.url}`);
+        }
+        return response.json();
+    });
+    variantsRequest.catch(() => { variantsRequest = undefined; });
+    const { default: fallback, variants } = await variantsRequest;
+    return variants[language] ?? variants[fallback];
+}
+
+/**
+ * Per patched file: base file -> append the chosen plugin sections -> user's settings -> fixed language values.
+ */
+async function buildFile(file, mapping, plugins, variant) {
+    let text = await fetchSource(file.path);
+    if (file.patch === false) {
+        return text;
+    }
+    const blocks = await Promise.all(plugins
+        .filter(plugin => plugin.file === file.path)
+        .map(async plugin => ({ section: plugin.section, content: await fetchSource(plugin.source) })));
+    text = appendSections(text, blocks);
+    text = patchIni(text, mapping, file.path);
+    return patchIni(text, variant.ini?.[file.path] ?? {}, file.path);
+}
+
+async function buildZip(values, language) {
     const zip = new window.JSZip();
+    const variant = await loadVariant(language);
     const mapping = collectIniValues(values);
+    const plugins = collectPlugins(values);
 
     await Promise.all(SOURCE_FILES.map(async file => {
-        const text = await fetchSource(file.path);
-        const content = file.patch === false ? text : patchIni(text, mapping, file.path);
+        const content = await buildFile(file, mapping, plugins, variant);
         for (const path of [file.path, ...(file.copies ?? [])]) {
-            zip.file(path, content);
+            zip.file(path, content, { binary: true });
         }
     }));
 
@@ -167,6 +240,8 @@ function zipFileName(values) {
 // endregion
 
 function init() {
+    // The page language picks the game variant, e.g. the Polish page builds the Polish version config
+    const language = document.documentElement.lang.split("-")[0];
     const store = createStore(SETTINGS);
     mountControls(document, store);
 
@@ -186,7 +261,7 @@ function init() {
         button.setAttribute("aria-busy", "true");
         try {
             const values = store.snapshot();
-            const blob = await buildZip(values);
+            const blob = await buildZip(values, language);
             window.saveAs(blob, zipFileName(values));
         } catch (error) {
             console.error("Custom config: failed to build the ZIP", error);

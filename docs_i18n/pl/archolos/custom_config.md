@@ -40,6 +40,15 @@ Pare innych ustawień, które może chcesz zmienić.
 {{ settings_table("invMaxColumns", "showWeaponTrails", "hideFocus", "hideTakeAnimation") }}
 
 
+## Pluginy Union
+
+Gra dodaje sekcje konfiguracji swoich pluginów Union do pliku `Gothic.ini` przy pierwszym uruchomieniu.
+Wybierz pluginy, których sekcja ma zostać dodana od razu, z domyślnymi wartościami, żeby edytować je przed grą.
+Ich teksty (np. komunikaty szybkiego zapisu) i tak doda gra, w języku twojej wersji gry.
+
+{{ settings_table("pluginZUtilities", "pluginQuickLoot", "pluginMarvinHelper") }}
+
+
 ## Pobierz ZIP
 
 Po ustawieniu wszystkich wyżej według własnych upodobań wciśnij przycisk poniżej.
