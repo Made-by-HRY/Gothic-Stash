@@ -1,0 +1,50 @@
+# Data for the macros on archolos/custom_config.md and its translations.
+#
+# [labels.<row>]  Label of a settings_table() row per language. Missing languages fall back to English.
+#                 <row> is the setting ID from assets/javascripts/archolos_custom_config/settings.js
+#                 (or "<setting>:<control>" when the page picks a specific control).
+# [[scripts]]     Script tags from custom_config_scripts(), in order. Every key is an HTML attribute.
+
+[labels.mouseSensitivity]
+en = "Mouse sensitivity"
+pl = "Czułość myszy"
+
+[labels.mouseRotationScale]
+en = "Horizontal rotation scale"
+pl = "Pozioma skala obrotu"
+
+[labels.mouseSmoothing]
+en = "Mouse smoothing"
+pl = "Wygładzanie myszy"
+
+[labels.invMaxColumns]
+en = "Maximal number of inventory columns"
+pl = "Maksymalna ilość kolumn w ekwipunku"
+
+[labels.showWeaponTrails]
+en = "Show white weapons trails"
+pl = "Pokaż białe smugi / połysk broni"
+
+[labels.hideFocus]
+en = "Hide focus of empty mobs"
+pl = "Wyłącz podświetlenie pustych mobów"
+
+[labels.hideTakeAnimation]
+en = "Hide item pickup animation"
+pl = "Wyłącz animację podnoszenia przedmiotów"
+
+[[scripts]]
+src = "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.2/jszip.min.js"
+integrity = "sha512-/ICos1xr6gGjsbC2d7Z6D0hmKAnNbkCv5Pp803Q75xgHowbEcgI4CVOHMHUux/ZorCuod6dzuJOjfNoCKV0tRw=="
+crossorigin = "anonymous"
+referrerpolicy = "no-referrer"
+
+[[scripts]]
+src = "https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.js"
+integrity = "sha512-B+gr+zLWg81qxVwvtYwKrmjvQtZKD/GGFF7jD80OfzbqFw+NsbS5faEqpCO7Q7oRw1bYi0+WLJf54j8Vm7NADw=="
+crossorigin = "anonymous"
+referrerpolicy = "no-referrer"
+
+[[scripts]]
+type = "module"
+src = "../assets/javascripts/archolos_custom_config/main.js"

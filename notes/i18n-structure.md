@@ -51,6 +51,19 @@ Commands:
 - Each language build gets its own copy of `assets/`. The duplication is small, and relative
   paths behave the same in every language.
 
+## Shared page parts via macros (prototype, 2026-12-15)
+
+Prototype in `notes/experiments/macros/` (git-ignored). Zensical's built-in `macros` plugin renders
+`{{ settings_table("mouseSensitivity", ...) }}` and `{{ custom_config_scripts() }}` on the custom config page.
+Labels per row ID and language plus the script tags (with SRI) live in `macros/custom_config.toml`,
+and a missing translation falls back to English per label. The output is byte-identical to the
+hand-written tables for en/pl/de.
+- Zensical loads the macro module as a single file from the project root (`<name>.py` or `<name>/__init__.py`).
+  No relative imports, and `build_docs.py` must copy it into each language's stage folder.
+- `render_by_default = false`, so only pages with `render_macros: true` front matter are templated.
+- `pymdownx.snippets` was considered: it only includes whole files or sections, with no parameters and
+  no per-key fallback, so a missing translated row would break the include instead of falling back.
+
 ## Open points
 
 - [ ] Should English fallback pages in pl/de show a "not translated yet" banner?

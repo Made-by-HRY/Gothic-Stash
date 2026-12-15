@@ -69,6 +69,13 @@ def main() -> None:
             if (I18N_DIR / lang).is_dir():
                 shutil.copytree(I18N_DIR / lang, stage_docs, ignore=IGNORE, dirs_exist_ok=True)
 
+        # Zensical loads the macros module from the project root, which is the stage folder here
+        for path in macros_module_paths(base):
+            if path.is_dir():
+                shutil.copytree(path, stage / path.name, ignore=shutil.ignore_patterns(".*", "__pycache__"))
+            else:
+                shutil.copy2(path, stage)
+
         config = make_config(base, lang, default_lang, languages[lang], alternate)
         config_path = stage / "zensical.toml"
         config_path.write_bytes(tomli_w.dumps({"project": config}).encode("utf-8"))
@@ -112,6 +119,15 @@ def validate_languages(base: dict, default_lang: str, languages: dict[str, dict]
     for lang in languages:
         if lang != default_lang and (docs_dir / lang).exists():
             sys.exit(f"docs/{lang} clashes with the output folder of language '{lang}'")
+
+
+def macros_module_paths(base: dict) -> list[Path]:
+    """The local macros module (`<name>.py` or `<name>/` package folder), if the macros plugin is used."""
+    macros = base.get("plugins", {}).get("macros")
+    if macros is None:
+        return []
+    name = macros.get("module_name", "main")
+    return [path for path in (ROOT / f"{name}.py", ROOT / name) if path.exists()]
 
 
 def build_alternate(base: dict, default_lang: str, languages: dict[str, dict]) -> list[dict]:

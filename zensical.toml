@@ -9,6 +9,8 @@ repo_name = "Gothic-Stash"
 repo_url = "https://github.com/Made-by-HRY/Gothic-Stash/"
 docs_dir = "docs"
 site_dir = "site"
+# Rebuild on macro module / data changes during `zensical serve`
+watch = ["macros"]
 
 extra_javascript = ["assets/javascripts/extra.js"]
 extra_css = ["assets/stylesheets/extra.css"]
@@ -67,6 +69,14 @@ htmlmin_opts.remove_comments = true
 # - GitHub badges: must stay live, a downloaded copy would freeze the build-time status
 [project.plugins.privacy]
 assets_exclude = ["unpkg.com/*", "github.com/*/badge.svg"]
+
+# Jinja macros in Markdown, defined in macros/__init__.py with data next to it.
+# Only pages with `render_macros: true` front matter are rendered.
+[project.plugins.macros]
+module_name = "macros"
+render_by_default = false
+on_error_fail = true
+on_undefined = "strict"
 
 [project.markdown_extensions.tables]
 [project.markdown_extensions.attr_list]
