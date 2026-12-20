@@ -18,7 +18,17 @@ describe("settings defaults", () => {
         assert.deepEqual(collectIniValues(defaultValues()), {
             VIDEO: { zVidResFullscreenX: 1280, zVidResFullscreenY: 720 },
             DISPLAY: { Width: 1280, Height: 720 },
-            GAME: { mouseSensitivity: 0.5, invMaxColumns: 5, zShowWeaponTrails: false },
+            GAME: {
+                mouseSensitivity: 0.5,
+                invCatG1Mode: true,
+                playVideos: true,
+                showUnreadDocsIndicator: true,
+                showSummonUI: true,
+                showEnableVomit: false,
+                showFoodBonus: true,
+                invMaxColumns: 5,
+                zShowWeaponTrails: false,
+            },
             ENGINE: { zMouseRotationScale: 2, zSmoothMouse: 3, zMaxFPS: 61 },
             ZGAMEPAD: { Enabled: false, Vibration: false, HintsIconScale: 0.35 },
             DEBUG: { WindowPosX: 0, WindowPosY: 0 },

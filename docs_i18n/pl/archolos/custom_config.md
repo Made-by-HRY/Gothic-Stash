@@ -41,6 +41,13 @@ Te ustawienia są zapisywane w sekcji `[ZGAMEPAD]` pliku `Gothic.ini`.
 {{ settings_table("gamepadEnabled", "gamepadVibration", "gamepadHintsIconScale") }}
 
 
+## Interfejs i Rozgrywka
+
+Opcje gry, najedź na numer obok opcji, żeby zobaczyć, co robi.
+
+{{ settings_table("invCatG1Mode", "playVideos", "showUnreadDocsIndicator", "showSummonUI", "showEnableVomit", "showFoodBonus") }}
+
+
 ## Różne Ustawienia
 
 Pare innych ustawień, które może chcesz zmienić.

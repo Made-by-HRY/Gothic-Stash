@@ -28,8 +28,9 @@ Rules shared by `ini.js` and `release.py` (`patch_ini`):
 - Values are **scoped by section**. Each section block is patched with only its own values, then the blocks
   are joined again. Sections and keys are case-insensitive, like the game reads them.
 - Only existing `Key=` lines are replaced. Missing keys and sections are never added.
-- Files are handled as bytes, because the sources are **Windows-1250 with CRLF**. User text is encoded to
-  Windows-1250 (unknown characters → `?`). `.gitattributes` marks `docs/assets/sources/**` as `-text`.
+- Files are handled as bytes, because the game reads **Windows-1250 with CRLF**. User text is encoded to
+  Windows-1250 (unknown characters → `?`). The sources are kept **ASCII only** (`npm test` checks it): an editor
+  saved `systempack.ini` as UTF-8 and broke its comment dashes, so they're now plain `-`. `.gitattributes` marks `docs/assets/sources/**` as `-text`.
 
 ## Languages
 - The base files are the **Polish 2.0 installer files with `Polish_version=0`**, standing in for English (PLACEHOLDER).

@@ -44,6 +44,14 @@ describe("source files", () => {
         }
     });
 
+    it("are ASCII only, so an editor can't change their encoding", async () => {
+        const paths = [...SOURCE_FILES.map(file => file.path), ...Object.values(PLUGINS).map(plugin => plugin.source)];
+        for (const path of paths) {
+            const text = await readSource(path);
+            assert.doesNotMatch(text, /[^\x00-\x7f]/, `${path} has non-ASCII bytes`);
+        }
+    });
+
     it("have every key the settings write, in its section", async () => {
         const keys = new Set();
         for (const file of SOURCE_FILES.filter(file => file.patch !== false)) {
@@ -105,10 +113,9 @@ describe("default build (English)", async () => {
         ]);
     });
 
-    it("leaves systempack.ini and UserSettings.ini unchanged, including Windows-1250 bytes", async () => {
+    it("leaves systempack.ini and UserSettings.ini unchanged", async () => {
         assert.deepEqual(await changedLines(SYSTEMPACK, files.get(SYSTEMPACK)), []);
         assert.equal(files.get(SYSTEMPACK), await readSource(SYSTEMPACK));
-        assert.equal([...files.get(SYSTEMPACK)].filter(char => char > "\x7f").length, 9);
         assert.deepEqual(await changedLines(USER_SETTINGS, files.get(USER_SETTINGS)), []);
     });
 });

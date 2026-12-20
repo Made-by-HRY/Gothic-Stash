@@ -33,6 +33,30 @@ pl = "Skala ikon podpowiedzi przycisków"
 en = "FPS limit"
 pl = "Limit FPS"
 
+[labels.invCatG1Mode]
+en = "Inventory categories from G1"
+pl = "Ekwipunek z G1"
+
+[labels.playVideos]
+en = "Play videos"
+pl = "Odtwarzaj filmy"
+
+[labels.showUnreadDocsIndicator]
+en = "Unread documents indicator"
+pl = "Wskaźnik nieprzeczytanych dokumentów"
+
+[labels.showSummonUI]
+en = "Summoned creature interface"
+pl = "Interfejs przywołańca"
+
+[labels.showEnableVomit]
+en = "NPC vomiting animation"
+pl = "Animacja wymiotów NPC"
+
+[labels.showFoodBonus]
+en = "Food bonus info"
+pl = "Informacja o bonusie potrawki"
+
 [labels.invMaxColumns]
 en = "Maximal number of inventory columns"
 pl = "Maksymalna ilość kolumn w ekwipunku"
@@ -63,6 +87,30 @@ pl = "MarvinHelper"
 
 # [notes.<row>]   Optional annotation (tooltip) of a settings_table() row per language, Markdown allowed.
 #                 icon: shown in the row before the annotation marker (all languages).
+
+[notes.invCatG1Mode]
+en = "Splits the inventory into categories like in Gothic 1 (weapons, food, potions, ...). Hold SHIFT to switch the category."
+pl = "Dzieli ekwipunek na kategorie jak w Gothic 1 (bronie, jedzenie, mikstury, ...). Przytrzymaj SHIFT, aby zmienić kategorię."
+
+[notes.playVideos]
+en = "Plays the videos, like the intro after starting a new game."
+pl = "Odtwarza filmy, np. intro po rozpoczęciu nowej gry."
+
+[notes.showUnreadDocsIndicator]
+en = "Shows an icon next to unread documents."
+pl = "Wyświetla ikonę przy nieprzeczytanych dokumentach."
+
+[notes.showSummonUI]
+en = "Shows the hit points of your summoned creature."
+pl = "Wyświetla punkty trafień przywołanej istoty."
+
+[notes.showEnableVomit]
+en = "Plays the retching animation of NPCs."
+pl = "Animacja odruchów wymiotnych u NPC."
+
+[notes.showFoodBonus]
+en = "Shows in a stew's name whether you've already tasted it."
+pl = "Informacja w nazwie potrawki, czy została spróbowana."
 
 [notes.fpsLimit]
 icon = "⚠️"

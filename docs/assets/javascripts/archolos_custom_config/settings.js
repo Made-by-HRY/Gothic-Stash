@@ -89,6 +89,43 @@ export const SETTINGS = {
         ini: value => ({ ZGAMEPAD: { HintsIconScale: value } }),
     },
 
+    // Game options (Gothic.ini [GAME])
+    invCatG1Mode: {
+        default: true,
+        controls: { checkbox: checkbox() },
+        ini: value => ({ GAME: { invCatG1Mode: value } }),
+    },
+
+    playVideos: {
+        default: true,
+        controls: { checkbox: checkbox() },
+        ini: value => ({ GAME: { playVideos: value } }),
+    },
+
+    showUnreadDocsIndicator: {
+        default: true,
+        controls: { checkbox: checkbox() },
+        ini: value => ({ GAME: { showUnreadDocsIndicator: value } }),
+    },
+
+    showSummonUI: {
+        default: true,
+        controls: { checkbox: checkbox() },
+        ini: value => ({ GAME: { showSummonUI: value } }),
+    },
+
+    showEnableVomit: {
+        default: false,
+        controls: { checkbox: checkbox() },
+        ini: value => ({ GAME: { showEnableVomit: value } }),
+    },
+
+    showFoodBonus: {
+        default: true,
+        controls: { checkbox: checkbox() },
+        ini: value => ({ GAME: { showFoodBonus: value } }),
+    },
+
     // Screen resolution used to center the game window, null = don't center.
     screenResolution: {
         default: null,
