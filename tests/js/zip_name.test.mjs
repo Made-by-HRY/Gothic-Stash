@@ -17,7 +17,7 @@ const hash = (...args) => configHash(config(...args));
 describe("zipFileName", () => {
     it("has the Archolos version and a reproducible hash", async () => {
         // Pinned: changes only when the settings, their defaults or the hashing change
-        assert.equal(await zipFileName(config()), "TheChroniclesOfMyrtana_v2.0.0_65790b85.zip");
+        assert.equal(await zipFileName(config()), "TheChroniclesOfMyrtana_v2.0.0_4835a7c4.zip");
     });
 });
 
@@ -32,6 +32,7 @@ describe("configHash", () => {
             gamepadVibration: true,
             gamepadHintsIconScale: 0.5,
             screenResolution: { width: 2560, height: 1440 },
+            fpsLimit: 144,
             invMaxColumns: 7,
             showWeaponTrails: true,
             hideFocus: true,

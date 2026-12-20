@@ -45,7 +45,7 @@ These settings are saved in the `[ZGAMEPAD]` section of the `Gothic.ini`.
 
 Some other settings that you might like to change.
 
-{{ settings_table("invMaxColumns", "showWeaponTrails", "hideFocus", "hideTakeAnimation") }}
+{{ settings_table("fpsLimit", "invMaxColumns", "showWeaponTrails", "hideFocus", "hideTakeAnimation") }}
 
 
 ## Union Plugins

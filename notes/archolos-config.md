@@ -72,7 +72,7 @@ so comments and bytes stay as in the installer.
 | Gothic | `[ENGINE] zSndCacheSizeMaxBytes` | 20000000 | 400000000 |
 | Gothic | `[ENGINE] zTexCacheSizeMaxBytes` | 32000000 | 2000000000 |
 | Gothic | `[ENGINE] zVobFarClipZScale` | 4 | 6 |
-| Gothic | `[ENGINE] ZMAXFPS` + `zMaxFPS` (both exist) | 0 | 60 |
+| Gothic | `[ENGINE] ZMAXFPS` + `zMaxFPS` (both exist) | 0 | 61 (page setting `fpsLimit`) |
 | Gothic | `[ENGINE] zHighLightScale` | 1 | 0 |
 | Gothic | `[RENDERER_D3D] zFogRadial` | 1 | 0 |
 | Gothic | `[VIDEO] zStartupWindowed` | 0 | 1 |
@@ -83,5 +83,5 @@ so comments and bytes stay as in the installer.
 | Gothic | `[SOUND] soundUseReverb` | 1 | 0 |
 | Gothic | `[INTERNAL] soundSampleRateIndex` / `texDetailIndex` / `vidResIndex` / `menuShowVersion` | 0 / 0.400000006 / 3 / 0 | 1 / 1 / 0 / 1 |
 | SystemPack | `[DEBUG] BorderlessWindow` | 0 | 1 |
-| SystemPack | `[PARAMETERS] FPS_Limit` / `ReverbVolume` | 0 / 2.0 | 60 / 0.0 |
+| SystemPack | `[PARAMETERS] FPS_Limit` / `ReverbVolume` | 0 / 2.0 | 61 (page setting `fpsLimit`) / 0.0 |
 | SystemPack | `[SHW32] reserveInMb` | 50 | 299 |

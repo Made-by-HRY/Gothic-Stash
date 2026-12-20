@@ -100,6 +100,7 @@ describe("default build (English)", async () => {
     it("only changes the formatting of defaults in gothic.ini", async () => {
         assert.deepEqual(await changedLines(GOTHIC, files.get(GOTHIC)), [
             "mouseSensitivity=0.5 -> mouseSensitivity=0.50",
+            "ZMAXFPS=61 -> zMaxFPS=61",
             "zMouseRotationScale=2.0 -> zMouseRotationScale=2",
         ]);
     });
@@ -126,6 +127,7 @@ describe("user settings", () => {
             "invMaxColumns=5 -> invMaxColumns=7",
             "zVidResFullscreenX=1280 -> zVidResFullscreenX=1920",
             "zVidResFullscreenY=720 -> zVidResFullscreenY=1080",
+            "ZMAXFPS=61 -> zMaxFPS=61",
             "zMouseRotationScale=2.0 -> zMouseRotationScale=2",
         ]);
         assert.deepEqual(await changedLines(SYSTEMPACK, files.get(SYSTEMPACK)), [
@@ -137,6 +139,18 @@ describe("user settings", () => {
             "Width=1280 -> Width=1920",
             "Height=720 -> Height=1080",
         ]);
+    });
+});
+
+describe("FPS limit", () => {
+    it("is written to all four keys", async () => {
+        const files = await build({ fpsLimit: 144 });
+        assert.deepEqual((await changedLines(GOTHIC, files.get(GOTHIC))).filter(line => /fps/i.test(line)), [
+            "ZMAXFPS=61 -> zMaxFPS=144",
+            "zMaxFPS=61 -> zMaxFPS=144",
+        ]);
+        assert.deepEqual(await changedLines(SYSTEMPACK, files.get(SYSTEMPACK)), ["FPS_Limit=61 -> FPS_Limit=144"]);
+        assert.deepEqual(await changedLines(USER_SETTINGS, files.get(USER_SETTINGS)), ["FpsLimit=61 -> FpsLimit=144"]);
     });
 });
 

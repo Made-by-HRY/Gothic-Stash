@@ -99,6 +99,17 @@ export const SETTINGS = {
         },
     },
 
+    // The same limit everywhere, 0 = no limit
+    fpsLimit: {
+        default: 61,
+        controls: { number: numberInput({ min: 0, integer: true }) },
+        ini: value => ({
+            ENGINE: { zMaxFPS: value },         // Gothic.ini, matches both its ZMAXFPS and zMaxFPS lines
+            PARAMETERS: { FPS_Limit: value },   // SystemPack.ini
+            General: { FpsLimit: value },       // GD3D11/UserSettings.ini
+        }),
+    },
+
     invMaxColumns: {
         default: 5,
         controls: { number: numberInput({ min: 0, integer: true }) },

@@ -19,10 +19,11 @@ describe("settings defaults", () => {
             VIDEO: { zVidResFullscreenX: 1280, zVidResFullscreenY: 720 },
             DISPLAY: { Width: 1280, Height: 720 },
             GAME: { mouseSensitivity: 0.5, invMaxColumns: 5, zShowWeaponTrails: false },
-            ENGINE: { zMouseRotationScale: 2, zSmoothMouse: 3 },
+            ENGINE: { zMouseRotationScale: 2, zSmoothMouse: 3, zMaxFPS: 61 },
             ZGAMEPAD: { Enabled: false, Vibration: false, HintsIconScale: 0.35 },
             DEBUG: { WindowPosX: 0, WindowPosY: 0 },
-            PARAMETERS: { HideFocus: false, No_Take_Anim: false },
+            PARAMETERS: { FPS_Limit: 61, HideFocus: false, No_Take_Anim: false },
+            GENERAL: { FpsLimit: 61 },
         });
     });
 

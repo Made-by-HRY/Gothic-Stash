@@ -29,6 +29,10 @@ pl = "Wibracje pada"
 en = "Scale of the button hint icons"
 pl = "Skala ikon podpowiedzi przycisków"
 
+[labels.fpsLimit]
+en = "FPS limit"
+pl = "Limit FPS"
+
 [labels.invMaxColumns]
 en = "Maximal number of inventory columns"
 pl = "Maksymalna ilość kolumn w ekwipunku"
@@ -59,6 +63,11 @@ pl = "MarvinHelper"
 
 # [notes.<row>]   Optional annotation (tooltip) of a settings_table() row per language, Markdown allowed.
 #                 icon: shown in the row before the annotation marker (all languages).
+
+[notes.fpsLimit]
+icon = "⚠️"
+en = "⚠️ A very high limit, or none at all, can break animations and the logic of catching ledges when jumping. Raise it gradually and lower it again if you notice such problems. `0` means no limit. The same value is written to `Gothic.ini` (`zMaxFPS`), `SystemPack.ini` (`FPS_Limit`) and the GD3D11 `UserSettings.ini` (`FpsLimit`)."
+pl = "⚠️ Bardzo wysoki limit lub jego brak może psuć animacje i łapanie się krawędzi podczas skoku. Zwiększaj go stopniowo i zmniejsz z powrotem, jeśli zauważysz takie problemy. `0` oznacza brak limitu. Ta sama wartość jest zapisywana w `Gothic.ini` (`zMaxFPS`), `SystemPack.ini` (`FPS_Limit`) i w `UserSettings.ini` GD3D11 (`FpsLimit`)."
 
 [notes.invMaxColumns]
 icon = "⚠️"
