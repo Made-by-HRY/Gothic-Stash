@@ -11,7 +11,7 @@ Languages, their display names and nav title translations live in
 `docs_i18n/languages.toml`. See `notes/i18n.md` for the rationale.
 
 Usage:
-    uv run python build_docs.py [--strict] [LANG ...]
+    uv run python build_docs.py [--strict] [--serve [--port PORT]] [LANG ...]
 """
 import argparse
 import copy
@@ -19,6 +19,7 @@ import shutil
 import subprocess
 import sys
 import tomllib
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -29,6 +30,8 @@ BASE_CONFIG = ROOT / "zensical.toml"
 I18N_DIR = ROOT / "docs_i18n"
 LANGUAGES_FILE = I18N_DIR / "languages.toml"
 STAGING_DIR = ROOT / "build" / "i18n"
+# Zensical's default, also used by `zensical serve`
+PRIVACY_CACHE_DIR = ".cache/plugin/privacy"
 
 IGNORE = shutil.ignore_patterns(".*")
 
@@ -37,6 +40,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("langs", nargs="*", help="only build these languages (default: all)")
     parser.add_argument("--strict", action="store_true", help="abort the build on warnings")
+    parser.add_argument("--serve", action="store_true", help="serve the site locally after the build (no live reload)")
+    parser.add_argument("--port", type=int, default=8080, help="port for --serve (default: %(default)s)")
     args = parser.parse_args()
 
     base = load_toml(BASE_CONFIG)["project"]
@@ -91,6 +96,9 @@ def main() -> None:
 
     print(f"Site written to {site_dir.relative_to(ROOT).as_posix()}/")
 
+    if args.serve:
+        serve(site_dir, get_base_path(base), args.port)
+
 
 def load_toml(path: Path) -> dict:
     with path.open("rb") as file:
@@ -130,9 +138,14 @@ def macros_module_paths(base: dict) -> list[Path]:
     return [path for path in (ROOT / f"{name}.py", ROOT / name) if path.exists()]
 
 
+def get_base_path(base: dict) -> str:
+    """URL path the site is published under, with a trailing slash, e.g. `/Gothic-Stash/`."""
+    return urlsplit(base["site_url"]).path.rstrip("/") + "/"
+
+
 def build_alternate(base: dict, default_lang: str, languages: dict[str, dict]) -> list[dict]:
     """Language selector entries, shared by all builds."""
-    base_path = urlsplit(base["site_url"]).path.rstrip("/") + "/"
+    base_path = get_base_path(base)
     return [
         {
             "name": info["name"],
@@ -154,6 +167,12 @@ def make_config(base: dict, lang: str, default_lang: str, info: dict, alternate:
         config["site_url"] = base["site_url"].rstrip("/") + f"/{lang}/"
     if "nav" in config:
         config["nav"] = translate_nav(config["nav"], info.get("nav", {}))
+
+    # Relative cache paths resolve against the stage folder, so every language would download
+    # the same external assets again. Share the cache of the project root instead.
+    privacy = config.get("plugins", {}).get("privacy")
+    if privacy is not None:
+        privacy["cache_dir"] = (ROOT / privacy.get("cache_dir", PRIVACY_CACHE_DIR)).as_posix()
     return config
 
 
@@ -178,6 +197,39 @@ def report_coverage(lang: str, docs_dir: Path, lang_dir: Path) -> None:
         print(f"[{lang}]   English fallback: {page.as_posix()}")
     for page in orphans:
         print(f"[{lang}]   No English original: {page.as_posix()}")
+
+
+def serve(site_dir: Path, base_path: str, port: int) -> None:
+    """Serve the built site under the same path as the published one, so absolute links work."""
+
+    class Handler(SimpleHTTPRequestHandler):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, directory=str(site_dir), **kwargs)
+
+        def send_head(self):
+            # Shared by GET and HEAD
+            path = urlsplit(self.path).path
+            if path in ("/", base_path.rstrip("/")) and path != base_path:
+                self.send_response(302)
+                self.send_header("Location", base_path)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return None
+            if not path.startswith(base_path):
+                self.send_error(404, f"Not under {base_path}")
+                return None
+            return super().send_head()
+
+        def translate_path(self, path):
+            # Only strip the prefix here: redirects to add a trailing slash are based on self.path
+            return super().translate_path("/" + path.removeprefix(base_path))
+
+    with ThreadingHTTPServer(("127.0.0.1", port), Handler) as server:
+        print(f"Serving at http://localhost:{port}{base_path} (Ctrl+C to stop)", flush=True)
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass
 
 
 if __name__ == "__main__":
