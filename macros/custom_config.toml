@@ -17,6 +17,18 @@ pl = "Pozioma skala obrotu"
 en = "Mouse smoothing"
 pl = "Wygładzanie myszy"
 
+[labels.gamepadEnabled]
+en = "Enable gamepad support"
+pl = "Włącz obsługę pada"
+
+[labels.gamepadVibration]
+en = "Gamepad vibration"
+pl = "Wibracje pada"
+
+[labels.gamepadHintsIconScale]
+en = "Scale of the button hint icons"
+pl = "Skala ikon podpowiedzi przycisków"
+
 [labels.invMaxColumns]
 en = "Maximal number of inventory columns"
 pl = "Maksymalna ilość kolumn w ekwipunku"

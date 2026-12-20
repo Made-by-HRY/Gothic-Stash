@@ -140,6 +140,14 @@ describe("user settings", () => {
     });
 });
 
+describe("gamepad settings", () => {
+    it("only change the ZGAMEPAD section", async () => {
+        const english = parseIni((await build()).get(GOTHIC));
+        const built = parseIni((await build({ gamepadEnabled: true, gamepadVibration: true, gamepadHintsIconScale: 0.5 })).get(GOTHIC));
+        assert.deepEqual(built, { ...english, ZGAMEPAD: { version: "1", enabled: "1", vibration: "1", hintsiconscale: "0.50" } });
+    });
+});
+
 describe("language variants", () => {
     for (const [language, expected] of Object.entries({
         pl: { [SYSTEMPACK]: ["Polish_version=0 -> Polish_version=1"] },

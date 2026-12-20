@@ -70,6 +70,25 @@ export const SETTINGS = {
         ini: value => ({ ENGINE: { zSmoothMouse: value } }),
     },
 
+    // Gamepad support, [ZGAMEPAD] also has a `Version` key that isn't a user setting
+    gamepadEnabled: {
+        default: false,
+        controls: { checkbox: checkbox() },
+        ini: value => ({ ZGAMEPAD: { Enabled: value } }),
+    },
+
+    gamepadVibration: {
+        default: false,
+        controls: { checkbox: checkbox() },
+        ini: value => ({ ZGAMEPAD: { Vibration: value } }),
+    },
+
+    gamepadHintsIconScale: {
+        default: 0.35,
+        controls: { number: numberInput({ step: 0.05, min: 0 }) },
+        ini: value => ({ ZGAMEPAD: { HintsIconScale: value } }),
+    },
+
     // Screen resolution used to center the game window, null = don't center.
     screenResolution: {
         default: null,

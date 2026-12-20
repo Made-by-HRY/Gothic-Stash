@@ -33,6 +33,14 @@ altogether with [GRawInput](https://github.com/SaiyansKing/GRawInput/releases/la
 {{ settings_table("mouseSensitivity", "mouseRotationScale", "mouseSmoothing") }}
 
 
+## Gamepad Settings
+
+Want to play with a gamepad? The support is disabled by default, enable it here.
+These settings are saved in the `[ZGAMEPAD]` section of the `Gothic.ini`.
+
+{{ settings_table("gamepadEnabled", "gamepadVibration", "gamepadHintsIconScale") }}
+
+
 ## Miscellaneous Settings
 
 Some other settings that you might like to change.

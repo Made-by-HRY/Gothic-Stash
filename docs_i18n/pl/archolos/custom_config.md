@@ -33,6 +33,14 @@ możesz spróbować ominąć całkiem domyślny system myszki za pomocą [GRawIn
 {{ settings_table("mouseSensitivity", "mouseRotationScale", "mouseSmoothing") }}
 
 
+## Ustawienia Pada
+
+Chcesz grać na padzie? Jego obsługa jest domyślnie wyłączona, możesz ją włączyć tutaj.
+Te ustawienia są zapisywane w sekcji `[ZGAMEPAD]` pliku `Gothic.ini`.
+
+{{ settings_table("gamepadEnabled", "gamepadVibration", "gamepadHintsIconScale") }}
+
+
 ## Różne Ustawienia
 
 Pare innych ustawień, które może chcesz zmienić.

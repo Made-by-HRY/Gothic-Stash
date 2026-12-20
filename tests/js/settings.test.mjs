@@ -20,6 +20,7 @@ describe("settings defaults", () => {
             DISPLAY: { Width: 1280, Height: 720 },
             GAME: { mouseSensitivity: 0.5, invMaxColumns: 5, zShowWeaponTrails: false },
             ENGINE: { zMouseRotationScale: 2, zSmoothMouse: 3 },
+            ZGAMEPAD: { Enabled: false, Vibration: false, HintsIconScale: 0.35 },
             DEBUG: { WindowPosX: 0, WindowPosY: 0 },
             PARAMETERS: { HideFocus: false, No_Take_Anim: false },
         });

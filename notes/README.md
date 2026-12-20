@@ -26,6 +26,8 @@ Last reviewed: 2026-12-16.
 - **Check in game (assumptions in the shipped files):**
   - zUtilities fills in the dropped `CantSave`/`CantLoad`/`NoSave`/`SaveCompleted`/`LoadCompleted` texts
     in the game's language. *Why:* the templates leave them out so other languages don't get Polish texts.
+  - The `[ZGAMEPAD]` settings do what their labels say, and whether `[GAME] enableJoystick=0` gets in their way.
+    *Why:* the section has no comments, the labels are guessed from the key names.
   - The QuickLoot and MarvinHelper field descriptions are guessed from the key names.
     *Why:* those plugins write no comments, so a wrong description would mislead users.
 
