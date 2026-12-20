@@ -7,7 +7,7 @@
 import { appendSections, mergeIniValues, patchIni } from "./ini.js";
 import { collectFieldValues } from "./plugin_fields.js";
 import { SETTINGS } from "./settings.js";
-import { PLUGINS, SOURCE_FILES, ZIP_NAME_PREFIX } from "./sources.js";
+import { PLUGINS, SOURCE_FILES } from "./sources.js";
 
 /** { SECTION: { Key: value } } written by the settings in settings.js. */
 export function collectIniValues(values, settings = SETTINGS) {
@@ -53,28 +53,25 @@ export async function buildFile(file, { iniValues, pluginIds, variant, readSourc
 }
 
 /**
- * Every file of the ZIP: Map(zipPath => binary string), copies included.
+ * Everything that's written over the source files: { iniValues, pluginIds, variant }.
  * values  store snapshot (settings.js keys + plugin field keys)
  * fields  mounted plugin fields, see plugin_fields.js
  * variant one entry of archolos_variants.json
  */
-export async function buildFiles(values, { fields = [], variant = {}, readSource, debug = false }) {
+export function resolveConfig(values, { fields = [], variant = {} } = {}) {
     const pluginIds = collectPluginIds(values);
     const iniValues = mergeIniValues(collectIniValues(values), collectFieldValues(fields, values, pluginIds));
+    return { iniValues, pluginIds, variant };
+}
 
+/** Every file of the ZIP for a resolveConfig() result: Map(zipPath => binary string), copies included. */
+export async function buildFiles(config, { readSource, debug = false }) {
     const files = new Map();
     await Promise.all(SOURCE_FILES.map(async file => {
-        const content = await buildFile(file, { iniValues, pluginIds, variant, readSource, debug });
+        const content = await buildFile(file, { ...config, readSource, debug });
         for (const path of [file.path, ...(file.copies ?? [])]) {
             files.set(path, content);
         }
     }));
     return files;
-}
-
-export function zipFileName(values, settings = SETTINGS) {
-    const tags = Object.entries(settings)
-        .filter(([, setting]) => setting.tag)
-        .map(([key, setting]) => setting.tag(values[key], values));
-    return `${ZIP_NAME_PREFIX}_${tags.join("_")}.zip`;
 }

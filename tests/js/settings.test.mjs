@@ -6,7 +6,6 @@ import {
     collectIniValues,
     collectPluginIds,
     defaultValues,
-    zipFileName,
 } from "../../docs/assets/javascripts/archolos_custom_config/build.js";
 import { collectFieldValues } from "../../docs/assets/javascripts/archolos_custom_config/plugin_fields.js";
 import { SETTINGS } from "../../docs/assets/javascripts/archolos_custom_config/settings.js";
@@ -29,10 +28,6 @@ describe("settings defaults", () => {
     it("include no plugins", () => {
         assert.equal(collectPluginIds(defaultValues()).size, 0);
     });
-
-    it("give the expected ZIP name", () => {
-        assert.equal(zipFileName(defaultValues()), "TheChroniclesOfMyrtana_R1280x720_MS0.50_MR2.00_MA3_C0_I5_WT0_HF0_NA0.zip");
-    });
 });
 
 describe("resolution and window centering", () => {
@@ -45,7 +40,6 @@ describe("resolution and window centering", () => {
     it("centers the window, with X and Y swapped like SystemPack.ini expects", () => {
         const values = withValues({ resolution: { width: 1280, height: 720 }, screenResolution: { width: 1920, height: 1080 } });
         assert.deepEqual(collectIniValues(values).DEBUG, { WindowPosX: 180, WindowPosY: 320 });
-        assert.match(zipFileName(values), /_C1_/);
     });
 
     it("doesn't center without a screen resolution", () => {

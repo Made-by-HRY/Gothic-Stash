@@ -8,7 +8,7 @@ How the config files are produced, and what the Archolos 2.0 installer files sho
 | `docs/assets/sources/archolos/` | **Single base** files (Gothic.ini, SystemPack.ini, GD3D11 UserSettings + ZENResources) |
 | `docs/assets/sources/archolos_variants.json` | Fixed values per language: `{ file: { SECTION: { Key: value } } }` |
 | `docs/assets/sources/archolos_plugins/*.ini` | Union plugin section templates (zUtilities, QuickLoot, MarvinHelper) |
-| `docs/assets/javascripts/archolos_custom_config/` | Page modules: `settings` (what can be set), `sources`, `controls`, `ini`, `plugin_fields`, `build` (DOM-free), `main` (DOM + ZIP) |
+| `docs/assets/javascripts/archolos_custom_config/` | Page modules: `settings` (what can be set), `sources`, `controls`, `ini`, `plugin_fields`, `build` (DOM-free), `zip_name`, `main` (DOM + ZIP) |
 | `macros/custom_config.toml` | Labels, notes, plugin field overrides, script tags |
 | `release.py` + `tests/pre_build.py` | Release ZIPs: `-All.zip` (en), `-All-PL.zip`, `-All-DE.zip`, `-GD3D11.zip` |
 | `tests/js/` | `npm test`: ini.js, settings and builds against the real source files |
@@ -18,6 +18,11 @@ How the config files are produced, and what the Archolos 2.0 installer files sho
 2. Page only: the ticked plugin sections are appended (skipped if the section already exists).
 3. Page only: the user's settings and plugin fields are applied.
 4. The language values from `archolos_variants.json` are applied last, so they win.
+
+The page's ZIP is named `TheChroniclesOfMyrtana_v<version>_<hash>.zip` (`zip_name.js`). The version is `ARCHOLOS_VERSION`
+in `sources.js`, bump it when the source files move to a new Archolos version. The hash is a short SHA-256 of everything
+steps 2-4 write (settings, plugins, plugin fields, language), but not of the source files. Adding a setting or changing
+a default changes it, and then the pinned name in `tests/js/zip_name.test.mjs` needs an update.
 
 Rules shared by `ini.js` and `release.py` (`patch_ini`):
 - Values are **scoped by section**. Each section block is patched with only its own values, then the blocks

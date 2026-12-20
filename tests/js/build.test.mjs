@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { describe, it } from "node:test";
 
-import { buildFiles, collectIniValues, defaultValues } from "../../docs/assets/javascripts/archolos_custom_config/build.js";
+import { buildFiles, collectIniValues, defaultValues, resolveConfig } from "../../docs/assets/javascripts/archolos_custom_config/build.js";
 import { parseIni, splitSections, toBinaryString } from "../../docs/assets/javascripts/archolos_custom_config/ini.js";
 import { SETTINGS } from "../../docs/assets/javascripts/archolos_custom_config/settings.js";
 import {
@@ -23,7 +23,7 @@ const readSource = async path => toBinaryString(new Uint8Array(await readFile(ne
 const { variants, default: defaultVariant } = JSON.parse(await readFile(new URL(VARIANTS_FILE, SOURCE_ROOT), "utf8"));
 
 const build = (changes = {}, options = {}) =>
-    buildFiles({ ...defaultValues(), ...changes }, { readSource, variant: variants.en, ...options });
+    buildFiles(resolveConfig({ ...defaultValues(), ...changes }, { variant: variants.en, ...options }), { readSource });
 
 /** Changed lines between a source file and a built file, as "old -> new". */
 async function changedLines(path, built) {

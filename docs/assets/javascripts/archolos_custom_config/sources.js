@@ -14,6 +14,9 @@ export const SOURCE_ROOT = new URL("../../sources/archolos/", import.meta.url);
 
 export const ZIP_NAME_PREFIX = "TheChroniclesOfMyrtana";
 
+// Archolos version the source files are for, part of the ZIP name
+export const ARCHOLOS_VERSION = "2.0.0";
+
 const SYSTEM = "system/";
 const GD3D11 = `${SYSTEM}GD3D11/`;
 const ZEN_RESOURCES = `${GD3D11}ZENResources/`;

@@ -3,15 +3,17 @@
  *
  * What can be configured lives in settings.js, which files are packed in sources.js,
  * the control types in controls.js, INI patching in ini.js, plugin section fields in plugin_fields.js,
- * building the files in build.js (tested in tests/js/). This file is the DOM glue and rarely needs changes.
+ * building the files in build.js, the ZIP name in zip_name.js (tested in tests/js/).
+ * This file is the DOM glue and rarely needs changes.
  *
  * Requires JSZip and FileSaver.js (window.JSZip, window.saveAs) to be loaded by the page.
  */
-import { buildFiles, zipFileName } from "./build.js";
+import { buildFiles, resolveConfig } from "./build.js";
 import { toBinaryString } from "./ini.js";
 import { mountPluginFields } from "./plugin_fields.js";
 import { SETTINGS } from "./settings.js";
 import { SOURCE_ROOT, VARIANTS_FILE } from "./sources.js";
+import { zipFileName } from "./zip_name.js";
 
 const DEBUG = ["127.0.0.1", "localhost"].includes(window.location.hostname);
 const CONTROL_CLASS = "config-control";
@@ -133,9 +135,8 @@ async function loadVariant(language) {
     return variants[language] ?? variants[fallback];
 }
 
-async function buildZip(values, fields, language) {
-    const variant = await loadVariant(language);
-    const files = await buildFiles(values, { fields, variant, readSource: fetchSource, debug: DEBUG });
+async function buildZip(config) {
+    const files = await buildFiles(config, { readSource: fetchSource, debug: DEBUG });
 
     const zip = new window.JSZip();
     for (const [path, content] of files) {
@@ -179,9 +180,11 @@ function init() {
         button.setAttribute("aria-busy", "true");
         try {
             const fields = await fieldsReady;
+            // Snapshot before waiting for anything else, so later changes don't end up in this ZIP
             const values = store.snapshot();
-            const blob = await buildZip(values, fields, language);
-            window.saveAs(blob, zipFileName(values));
+            const config = resolveConfig(values, { fields, variant: await loadVariant(language) });
+            const [blob, name] = await Promise.all([buildZip(config), zipFileName(config)]);
+            window.saveAs(blob, name);
         } catch (error) {
             console.error("Custom config: failed to build the ZIP", error);
         } finally {

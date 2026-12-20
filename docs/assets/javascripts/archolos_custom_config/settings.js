@@ -22,7 +22,6 @@
  *   ini       (value, allValues) => { SECTION: { IniKey: value } }, written into every patched INI file
  *             that has the key in that section (other sections are never touched, see ini.js).
  *             Booleans become 1/0, fractional numbers get 2 decimals.
- *   tag       (value, allValues) => string, part of the ZIP file name (in the order of this object)
  *   plugins   (value, allValues) => [pluginId], Union plugin sections (PLUGINS in sources.js) appended
  *             to their file before the INI values are written, so `ini` can target plugin keys too.
  *
@@ -51,28 +50,24 @@ export const SETTINGS = {
             VIDEO: { zVidResFullscreenX: width, zVidResFullscreenY: height },   // Gothic.ini
             Display: { Width: width, Height: height },                          // GD3D11/UserSettings.ini
         }),
-        tag: ({ width, height }) => `R${width}x${height}`,
     },
 
     mouseSensitivity: {
         default: 0.5,
         controls: { number: numberInput({ step: 0.5, min: 0 }) },
         ini: value => ({ GAME: { mouseSensitivity: value } }),
-        tag: value => `MS${value.toFixed(2)}`,
     },
 
     mouseRotationScale: {
         default: 2.0,
         controls: { number: numberInput({ step: 0.5, min: 0 }) },
         ini: value => ({ ENGINE: { zMouseRotationScale: value } }),
-        tag: value => `MR${value.toFixed(2)}`,
     },
 
     mouseSmoothing: {
         default: 3,
         controls: { number: numberInput({ min: 0, integer: true }) },
         ini: value => ({ ENGINE: { zSmoothMouse: value } }),
-        tag: value => `MA${value}`,
     },
 
     // Screen resolution used to center the game window, null = don't center.
@@ -83,38 +78,30 @@ export const SETTINGS = {
             const { x, y } = centeredWindowPosition(screen, resolution);
             return { DEBUG: { WindowPosX: x, WindowPosY: y } };   // SystemPack.ini
         },
-        tag: (screen, { resolution }) => {
-            const { x, y } = centeredWindowPosition(screen, resolution);
-            return `C${x > 0 || y > 0 ? 1 : 0}`;
-        },
     },
 
     invMaxColumns: {
         default: 5,
         controls: { number: numberInput({ min: 0, integer: true }) },
         ini: value => ({ GAME: { invMaxColumns: value } }),
-        tag: value => `I${value}`,
     },
 
     showWeaponTrails: {
         default: false,
         controls: { checkbox: checkbox() },
         ini: value => ({ GAME: { zShowWeaponTrails: value } }),
-        tag: value => `WT${Number(value)}`,
     },
 
     hideFocus: {
         default: false,
         controls: { checkbox: checkbox() },
         ini: value => ({ PARAMETERS: { HideFocus: value } }),   // SystemPack.ini
-        tag: value => `HF${Number(value)}`,
     },
 
     hideTakeAnimation: {
         default: false,
         controls: { checkbox: checkbox() },
         ini: value => ({ PARAMETERS: { No_Take_Anim: value } }),   // SystemPack.ini
-        tag: value => `NA${Number(value)}`,
     },
 
     // Union plugins: add the plugin's config section (with its default values) to Gothic.ini
