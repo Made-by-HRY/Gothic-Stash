@@ -15,9 +15,9 @@ const config = (changes = {}, variant = variants.en) =>
 const hash = (...args) => configHash(config(...args));
 
 describe("zipFileName", () => {
-    it("has the Archolos version and a reproducible hash", async () => {
+    it("has the MotD tag (no Archolos version) and a reproducible hash", async () => {
         // Pinned: changes only when the settings, their defaults or the hashing change
-        assert.equal(await zipFileName(config()), "TheChroniclesOfMyrtana_v2.0.0_c39e2ed1.zip");
+        assert.equal(await zipFileName(config()), "TheChroniclesOfMyrtana_MotD_c39e2ed1.zip");
     });
 });
 

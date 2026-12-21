@@ -19,8 +19,9 @@ How the config files are produced, and what the Archolos 2.0 installer files sho
 3. Page only: the user's settings and plugin fields are applied.
 4. The language values from `archolos_variants.json` are applied last, so they win.
 
-The page's ZIP is named `TheChroniclesOfMyrtana_v<version>_<hash>.zip` (`zip_name.js`). The version is `ARCHOLOS_VERSION`
-in `sources.js`, bump it when the source files move to a new Archolos version. The hash is a short SHA-256 of everything
+The page's ZIP is named `TheChroniclesOfMyrtana_MotD_<hash>.zip` (`zip_name.js`, the tag is `ZIP_NAME_TAG` in
+`sources.js`). It has no Archolos version on purpose: people would think the config only works with that version
+and get confused after a patch. The hash is a short SHA-256 of everything
 steps 2-4 write (settings, plugins, plugin fields, language), but not of the source files. Adding a setting or changing
 a default changes it, and then the pinned name in `tests/js/zip_name.test.mjs` needs an update.
 

@@ -1,12 +1,12 @@
 /**
- * Name of the custom config ZIP: `<prefix>_v<Archolos version>_<config hash>.zip`.
+ * Name of the custom config ZIP: `<prefix>_<tag>_<config hash>.zip`, e.g. `TheChroniclesOfMyrtana_MotD_c39e2ed1.zip`.
  *
  * The hash covers everything that's written over the source files (see resolveConfig() in build.js):
  * settings, included plugins, their fields and the language variant. The same choices always give
  * the same name, and choices without an effect (e.g. fields of a plugin that isn't included) don't change it.
  */
 import { formatIniValue } from "./ini.js";
-import { ARCHOLOS_VERSION, ZIP_NAME_PREFIX } from "./sources.js";
+import { ZIP_NAME_PREFIX, ZIP_NAME_TAG } from "./sources.js";
 
 const HASH_LENGTH = 8;
 
@@ -26,5 +26,5 @@ export async function configHash({ iniValues, pluginIds, variant }) {
 }
 
 export async function zipFileName(config) {
-    return `${ZIP_NAME_PREFIX}_v${ARCHOLOS_VERSION}_${await configHash(config)}.zip`;
+    return `${ZIP_NAME_PREFIX}_${ZIP_NAME_TAG}_${await configHash(config)}.zip`;
 }
