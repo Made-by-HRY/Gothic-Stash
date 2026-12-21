@@ -16,11 +16,11 @@ const withValues = changes => ({ ...defaultValues(), ...changes });
 describe("settings defaults", () => {
     it("write the expected INI values", () => {
         assert.deepEqual(collectIniValues(defaultValues()), {
-            VIDEO: { zVidResFullscreenX: 1280, zVidResFullscreenY: 720 },
-            DISPLAY: { Width: 1280, Height: 720 },
+            VIDEO: { zVidResFullscreenX: 1920, zVidResFullscreenY: 1080, zStartupWindowed: true },
+            DISPLAY: { Width: 1920, Height: 1080 },
             GAME: {
                 mouseSensitivity: 0.5,
-                invCatG1Mode: true,
+                invCatG1Mode: false,
                 playVideos: true,
                 showUnreadDocsIndicator: true,
                 showSummonUI: true,
@@ -29,8 +29,7 @@ describe("settings defaults", () => {
                 invMaxColumns: 5,
                 zShowWeaponTrails: false,
             },
-            ENGINE: { zMouseRotationScale: 2, zSmoothMouse: 3, zMaxFPS: 61 },
-            ZGAMEPAD: { Enabled: false, Vibration: false, HintsIconScale: 0.35 },
+            ENGINE: { zMouseRotationScale: 2, zSmoothMouse: 3, zHighLightScale: true, zMaxFPS: 61 },
             DEBUG: { WindowPosX: 0, WindowPosY: 0 },
             PARAMETERS: { FPS_Limit: 61, HideFocus: false, No_Take_Anim: false },
             GENERAL: { FpsLimit: 61 },
@@ -45,7 +44,8 @@ describe("settings defaults", () => {
 describe("resolution and window centering", () => {
     it("writes the game resolution to Gothic.ini and UserSettings.ini", () => {
         const ini = collectIniValues(withValues({ resolution: { width: 1920, height: 1080 } }));
-        assert.deepEqual(ini.VIDEO, { zVidResFullscreenX: 1920, zVidResFullscreenY: 1080 });
+        assert.equal(ini.VIDEO.zVidResFullscreenX, 1920);
+        assert.equal(ini.VIDEO.zVidResFullscreenY, 1080);
         assert.deepEqual(ini.DISPLAY, { Width: 1920, Height: 1080 });
     });
 

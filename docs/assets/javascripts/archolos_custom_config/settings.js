@@ -31,17 +31,26 @@
  */
 import { checkbox, numberInput, resolutionSelect, resolutionText } from "./controls.js";
 
+// Common resolutions (2026): 16:9, 16:10 and 21:9 / 32:9 ultrawide
 const RESOLUTIONS = [
-    { width: 800, height: 600 },
     { width: 1280, height: 720 },
+    { width: 1366, height: 768 },
+    { width: 1440, height: 900 },
+    { width: 1600, height: 900 },
+    { width: 1680, height: 1050 },
     { width: 1920, height: 1080 },
+    { width: 1920, height: 1200 },
+    { width: 2560, height: 1080 },
     { width: 2560, height: 1440 },
+    { width: 2560, height: 1600 },
+    { width: 3440, height: 1440 },
     { width: 3840, height: 2160 },
+    { width: 5120, height: 1440 },
 ];
 
 export const SETTINGS = {
     resolution: {
-        default: { width: 1280, height: 720 },
+        default: { width: 1920, height: 1080 },
         controls: {
             text: resolutionText(),
             select: resolutionSelect(RESOLUTIONS),
@@ -70,28 +79,9 @@ export const SETTINGS = {
         ini: value => ({ ENGINE: { zSmoothMouse: value } }),
     },
 
-    // Gamepad support, [ZGAMEPAD] also has a `Version` key that isn't a user setting
-    gamepadEnabled: {
-        default: false,
-        controls: { checkbox: checkbox() },
-        ini: value => ({ ZGAMEPAD: { Enabled: value } }),
-    },
-
-    gamepadVibration: {
-        default: false,
-        controls: { checkbox: checkbox() },
-        ini: value => ({ ZGAMEPAD: { Vibration: value } }),
-    },
-
-    gamepadHintsIconScale: {
-        default: 0.35,
-        controls: { number: numberInput({ step: 0.05, min: 0 }) },
-        ini: value => ({ ZGAMEPAD: { HintsIconScale: value } }),
-    },
-
     // Game options (Gothic.ini [GAME])
     invCatG1Mode: {
-        default: true,
+        default: false,
         controls: { checkbox: checkbox() },
         ini: value => ({ GAME: { invCatG1Mode: value } }),
     },
@@ -124,6 +114,18 @@ export const SETTINGS = {
         default: true,
         controls: { checkbox: checkbox() },
         ini: value => ({ GAME: { showFoodBonus: value } }),
+    },
+
+    itemHighlight: {
+        default: true,
+        controls: { checkbox: checkbox() },
+        ini: value => ({ ENGINE: { zHighLightScale: value } }),
+    },
+
+    startupWindowed: {
+        default: true,
+        controls: { checkbox: checkbox() },
+        ini: value => ({ VIDEO: { zStartupWindowed: value } }),
     },
 
     // Screen resolution used to center the game window, null = don't center.
@@ -188,6 +190,12 @@ export const SETTINGS = {
         default: false,
         controls: { checkbox: checkbox() },
         plugins: value => (value ? ["marvinHelper"] : []),
+    },
+
+    pluginZGamepad: {
+        default: false,
+        controls: { checkbox: checkbox() },
+        plugins: value => (value ? ["zGamepad"] : []),
     },
 };
 

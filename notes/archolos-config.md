@@ -7,7 +7,7 @@ How the config files are produced, and what the Archolos 2.0 installer files sho
 |---|---|
 | `docs/assets/sources/archolos/` | **Single base** files (Gothic.ini, SystemPack.ini, GD3D11 UserSettings + ZENResources) |
 | `docs/assets/sources/archolos_variants.json` | Fixed values per language: `{ file: { SECTION: { Key: value } } }` |
-| `docs/assets/sources/archolos_plugins/*.ini` | Union plugin section templates (zUtilities, QuickLoot, MarvinHelper) |
+| `docs/assets/sources/archolos_plugins/*.ini` | Union plugin section templates (zUtilities, QuickLoot, MarvinHelper, zGamepad) |
 | `docs/assets/javascripts/archolos_custom_config/` | Page modules: `settings` (what can be set), `sources`, `controls`, `ini`, `plugin_fields`, `build` (DOM-free), `zip_name`, `main` (DOM + ZIP) |
 | `macros/custom_config.toml` | Labels, notes, plugin field overrides, script tags |
 | `release.py` + `tests/pre_build.py` | Release ZIPs: `-All.zip` (en), `-All-PL.zip`, `-All-DE.zip`, `-GD3D11.zip` |
@@ -35,7 +35,7 @@ Rules shared by `ini.js` and `release.py` (`patch_ini`):
 ## Languages
 - The base files are the **Polish 2.0 installer files with `Polish_version=0`**, standing in for English (PLACEHOLDER).
 - pl: `[DEBUG] Polish_version=1`. de: `[GAME] keyboardLayout=00000407` (PLACEHOLDER).
-  en and pl use the English US layout `00000409`.
+  en and pl use the English US layout `00020409`.
 
 ## Union plugin templates
 - Extracted from the first-launch Gothic.ini with `experiments/extract_plugin_sections.py`, with line endings
@@ -44,6 +44,13 @@ Rules shared by `ini.js` and `release.py` (`patch_ini`):
   so the plugin can write them in the game's language.
 - Field controls come from the comments: `enables (1) or disables (0)` → checkbox, `(N) - 'Label'` / `N - label`
   → select, anything else → text. Overrides and descriptions are in `custom_config.toml`.
+- **A plugin update only needs its template replaced** with the section the game writes (paste it, keep CRLF,
+  ASCII only, drop the localized zUtilities texts). Templates are exact game output: page-only defaults that differ
+  go into `custom_config.toml` (`default = "..."`), hidden keys too (`hidden = true`).
+- `[ZGAMEPAD]` was in the 2.0 installer's Gothic.ini, but it's a plugin section like the others, so it moved to
+  `zgamepad.ini`. Its `Version` key is hidden, and `Enabled` defaults to 1 on the page (selecting it is the opt-in).
+- Checked against the newest plugin sections (2026-12-21): defaults, comments and key order match, except the
+  dropped localized zUtilities texts.
 - Fields are written only when their plugin is ticked, and plugin sections aren't part of the release ZIPs.
 
 ## Archolos 2.0 installer findings (2026-12-15)
@@ -74,12 +81,10 @@ so comments and bytes stay as in the installer.
 | Gothic | `[ENGINE] zTexCacheSizeMaxBytes` | 32000000 | 2000000000 |
 | Gothic | `[ENGINE] zVobFarClipZScale` | 4 | 6 |
 | Gothic | `[ENGINE] ZMAXFPS` + `zMaxFPS` (both exist) | 0 | 61 (page setting `fpsLimit`) |
-| Gothic | `[ENGINE] zHighLightScale` | 1 | 0 |
 | Gothic | `[RENDERER_D3D] zFogRadial` | 1 | 0 |
-| Gothic | `[VIDEO] zStartupWindowed` | 0 | 1 |
+| Gothic | `[VIDEO] zStartupWindowed` | 0 | 1 (page setting `startupWindowed`) |
 | Gothic | `[GAME] bloodDetail` / `highlightInteractFocus` | 1 / 0 | 2 / 1 |
 | Gothic | `[GAME] subTitlesAmbient` / `useSpeechReverbLevel` | 1 / 1 | 0 / 0 |
-| Gothic | `[GAME] keyboardLayout` | 00000407 | 00000409 (decision, not carried over) |
 | Gothic | `[SOUND] soundVolume` / `musicVolume` | 0.5 / 0.5 | 0.600000024 / 0.449999988 |
 | Gothic | `[SOUND] soundUseReverb` | 1 | 0 |
 | Gothic | `[INTERNAL] soundSampleRateIndex` / `texDetailIndex` / `vidResIndex` / `menuShowVersion` | 0 / 0.400000006 / 3 / 0 | 1 / 1 / 0 / 1 |

@@ -67,6 +67,12 @@ describe("source files", () => {
         }
     });
 
+    it("plugin sections aren't in the base files, the game adds them", async () => {
+        for (const [id, plugin] of Object.entries(PLUGINS)) {
+            assert.equal(parseIni(await readSource(plugin.file))[plugin.section], undefined, id);
+        }
+    });
+
     it("plugin templates have exactly their own section", async () => {
         for (const [id, plugin] of Object.entries(PLUGINS)) {
             const names = splitSections(await readSource(plugin.source)).map(({ name }) => name).filter(Boolean);
@@ -123,8 +129,8 @@ describe("default build (English)", async () => {
 describe("user settings", () => {
     it("are written to their sections", async () => {
         const files = await build({
-            resolution: { width: 1920, height: 1080 },
-            screenResolution: { width: 2560, height: 1440 },
+            resolution: { width: 2560, height: 1440 },
+            screenResolution: { width: 3840, height: 2160 },
             mouseSensitivity: 3,
             invMaxColumns: 7,
             hideFocus: true,
@@ -132,19 +138,19 @@ describe("user settings", () => {
         assert.deepEqual(await changedLines(GOTHIC, files.get(GOTHIC)), [
             "mouseSensitivity=0.5 -> mouseSensitivity=3",
             "invMaxColumns=5 -> invMaxColumns=7",
-            "zVidResFullscreenX=1280 -> zVidResFullscreenX=1920",
-            "zVidResFullscreenY=720 -> zVidResFullscreenY=1080",
+            "zVidResFullscreenX=1920 -> zVidResFullscreenX=2560",
+            "zVidResFullscreenY=1080 -> zVidResFullscreenY=1440",
             "ZMAXFPS=61 -> zMaxFPS=61",
             "zMouseRotationScale=2.0 -> zMouseRotationScale=2",
         ]);
         assert.deepEqual(await changedLines(SYSTEMPACK, files.get(SYSTEMPACK)), [
-            "WindowPosX=0 -> WindowPosX=180",
-            "WindowPosY=0 -> WindowPosY=320",
+            "WindowPosX=0 -> WindowPosX=360",
+            "WindowPosY=0 -> WindowPosY=640",
             "HideFocus=0 -> HideFocus=1",
         ]);
         assert.deepEqual(await changedLines(USER_SETTINGS, files.get(USER_SETTINGS)), [
-            "Width=1280 -> Width=1920",
-            "Height=720 -> Height=1080",
+            "Width=1920 -> Width=2560",
+            "Height=1080 -> Height=1440",
         ]);
     });
 });
@@ -161,18 +167,10 @@ describe("FPS limit", () => {
     });
 });
 
-describe("gamepad settings", () => {
-    it("only change the ZGAMEPAD section", async () => {
-        const english = parseIni((await build()).get(GOTHIC));
-        const built = parseIni((await build({ gamepadEnabled: true, gamepadVibration: true, gamepadHintsIconScale: 0.5 })).get(GOTHIC));
-        assert.deepEqual(built, { ...english, ZGAMEPAD: { version: "1", enabled: "1", vibration: "1", hintsiconscale: "0.50" } });
-    });
-});
-
 describe("language variants", () => {
     for (const [language, expected] of Object.entries({
         pl: { [SYSTEMPACK]: ["Polish_version=0 -> Polish_version=1"] },
-        de: { [GOTHIC]: ["keyboardLayout=00000409 -> keyboardLayout=00000407"] },
+        de: { [GOTHIC]: ["keyboardLayout=00020409 -> keyboardLayout=00000407"] },
     })) {
         it(`${language} only adds its fixed values`, async () => {
             const english = await build();
@@ -225,6 +223,13 @@ describe("Union plugins", () => {
     });
 
     it("every plugin checkbox setting exists", () => {
-        for (const key of ["pluginZUtilities", "pluginQuickLoot", "pluginMarvinHelper"]) assert.ok(SETTINGS[key]?.plugins, key);
+        for (const key of ["pluginZUtilities", "pluginQuickLoot", "pluginMarvinHelper", "pluginZGamepad"]) assert.ok(SETTINGS[key]?.plugins, key);
+    });
+
+    it("zGamepad appends the section the game writes, with the user's fields", async () => {
+        const fields = ["Enabled", "Vibration"].map(key => ({ storeKey: `ini:ZGAMEPAD/${key}`, section: "ZGAMEPAD", key, pluginId: "zGamepad" }));
+        const base = (await build()).get(GOTHIC);
+        const built = await gothicWith({ pluginZGamepad: true, "ini:ZGAMEPAD/Enabled": true, "ini:ZGAMEPAD/Vibration": false }, fields);
+        assert.equal(built, `${base}[ZGAMEPAD]\r\nVersion=1\r\nEnabled=1\r\nVibration=0\r\nHintsIconScale=0.35\r\n`);
     });
 });

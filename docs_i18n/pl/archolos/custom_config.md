@@ -23,6 +23,10 @@ Opierając się na rozdzielczości ekranu i rozdzielczości gry, zostaną oblicz
 
 {{ settings_table("screenResolution") }}
 
+Tutaj możesz też wyłączyć okno, żeby uruchamiać grę na pełnym ekranie.
+
+{{ settings_table("startupWindowed") }}
+
 
 ## Ustawienia Myszy
 
@@ -33,19 +37,11 @@ możesz spróbować ominąć całkiem domyślny system myszki za pomocą [GRawIn
 {{ settings_table("mouseSensitivity", "mouseRotationScale", "mouseSmoothing") }}
 
 
-## Ustawienia Pada
-
-Chcesz grać na padzie? Jego obsługa jest domyślnie wyłączona, możesz ją włączyć tutaj.
-Te ustawienia są zapisywane w sekcji `[ZGAMEPAD]` pliku `Gothic.ini`.
-
-{{ settings_table("gamepadEnabled", "gamepadVibration", "gamepadHintsIconScale") }}
-
-
 ## Interfejs i Rozgrywka
 
 Opcje gry, najedź na numer obok opcji, żeby zobaczyć, co robi.
 
-{{ settings_table("invCatG1Mode", "playVideos", "showUnreadDocsIndicator", "showSummonUI", "showEnableVomit", "showFoodBonus") }}
+{{ settings_table("invCatG1Mode", "playVideos", "showUnreadDocsIndicator", "showSummonUI", "showEnableVomit", "showFoodBonus", "itemHighlight") }}
 
 
 ## Różne Ustawienia
@@ -61,15 +57,18 @@ Gra dodaje sekcje konfiguracji swoich pluginów Union do pliku `Gothic.ini` przy
 Wybierz pluginy, których sekcja ma zostać dodana od razu, z domyślnymi wartościami, żeby edytować je przed grą.
 Ich teksty (np. komunikaty szybkiego zapisu) i tak doda gra, w języku twojej wersji gry.
 
-{{ settings_table("pluginZUtilities", "pluginQuickLoot", "pluginMarvinHelper") }}
+{{ settings_table("pluginZUtilities", "pluginQuickLoot", "pluginMarvinHelper", "pluginZGamepad") }}
 
 Ustawienia wybranego pluginu pojawią się poniżej, z wypełnionymi domyślnymi wartościami.
+Żeby grać na padzie, wybierz zGamepad.
 
 {{ plugin_fields_table("zUtilities") }}
 
 {{ plugin_fields_table("quickLoot") }}
 
 {{ plugin_fields_table("marvinHelper") }}
+
+{{ plugin_fields_table("zGamepad") }}
 
 
 ## Pobierz ZIP

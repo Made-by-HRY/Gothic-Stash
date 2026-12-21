@@ -4,6 +4,7 @@
  *     [](){ data-ini-field="UNION_QUICKLOOT/LootItems" data-control="checkbox" }
  *
  * data-control  checkbox (1/0), text, or select with data-options="value=label;value=label"
+ * data-default  optional page default (INI text), instead of the template's value
  *
  * Defaults are read from the plugin's section template (PLUGINS in sources.js), so the fields
  * only need the section and key. Values are only written when the plugin's section is included.
@@ -56,11 +57,12 @@ export async function mountPluginFields(root, store, { fetchSource, controlClass
         const [rawSection, key] = placeholder.dataset.iniField.split("/");
         const section = rawSection.toUpperCase();
         const pluginId = pluginBySection.get(section);
-        const defaultValue = pluginId && (await defaultsOf(pluginId))[section]?.[key.toLowerCase()];
-        if (defaultValue === undefined) {
+        const templateValue = pluginId && (await defaultsOf(pluginId))[section]?.[key.toLowerCase()];
+        if (templateValue === undefined) {
             console.warn(`Custom config: no plugin template has [${section}] ${key}`, placeholder);
             continue;
         }
+        const defaultValue = placeholder.dataset.default ?? templateValue;
 
         const storeKey = `${STORE_PREFIX}${section}/${key}`;
         const { value, factory } = createControl(placeholder, defaultValue);

@@ -17,18 +17,6 @@ pl = "Pozioma skala obrotu"
 en = "Mouse smoothing"
 pl = "Wygładzanie myszy"
 
-[labels.gamepadEnabled]
-en = "Enable gamepad support"
-pl = "Włącz obsługę pada"
-
-[labels.gamepadVibration]
-en = "Gamepad vibration"
-pl = "Wibracje pada"
-
-[labels.gamepadHintsIconScale]
-en = "Scale of the button hint icons"
-pl = "Skala ikon podpowiedzi przycisków"
-
 [labels.fpsLimit]
 en = "FPS limit"
 pl = "Limit FPS"
@@ -56,6 +44,14 @@ pl = "Animacja wymiotów NPC"
 [labels.showFoodBonus]
 en = "Food bonus info"
 pl = "Informacja o bonusie potrawki"
+
+[labels.startupWindowed]
+en = "Start the game in a window"
+pl = "Uruchom grę w oknie"
+
+[labels.itemHighlight]
+en = "Item highlight swell"
+pl = "Pulsowanie podświetlonych przedmiotów"
 
 [labels.invMaxColumns]
 en = "Maximal number of inventory columns"
@@ -85,12 +81,17 @@ pl = "QuickLoot"
 en = "MarvinHelper"
 pl = "MarvinHelper"
 
+[labels.pluginZGamepad]
+en = "zGamepad"
+pl = "zGamepad"
+
+
 # [notes.<row>]   Optional annotation (tooltip) of a settings_table() row per language, Markdown allowed.
 #                 icon: shown in the row before the annotation marker (all languages).
 
 [notes.invCatG1Mode]
-en = "Splits the inventory into categories like in Gothic 1 (weapons, food, potions, ...). Hold SHIFT to switch the category."
-pl = "Dzieli ekwipunek na kategorie jak w Gothic 1 (bronie, jedzenie, mikstury, ...). Przytrzymaj SHIFT, aby zmienić kategorię."
+en = "Splits the inventory into categories like in Gothic 1 (weapons, food, potions, ...). Press SHIFT + a direction key to switch the category."
+pl = "Dzieli ekwipunek na kategorie jak w Gothic 1 (bronie, jedzenie, mikstury, ...). Naciśnij SHIFT + klawisz kierunku, aby zmienić kategorię."
 
 [notes.playVideos]
 en = "Plays the videos, like the intro after starting a new game."
@@ -112,6 +113,14 @@ pl = "Animacja odruchów wymiotnych u NPC."
 en = "Shows in a stew's name whether you've already tasted it."
 pl = "Informacja w nazwie potrawki, czy została spróbowana."
 
+[notes.startupWindowed]
+en = "Recommended: the game is less likely to crash when you switch to another program with Alt+Tab."
+pl = "Zalecane: gra rzadziej się wysypuje, gdy przełączasz się do innego programu za pomocą Alt+Tab."
+
+[notes.itemHighlight]
+en = "Items in focus pulse (swell) to stand out."
+pl = "Przedmioty w zasięgu wzroku pulsują (powiększają się), żeby były lepiej widoczne."
+
 [notes.fpsLimit]
 icon = "⚠️"
 en = "⚠️ A very high limit, or none at all, can break animations and the logic of catching ledges when jumping. Raise it gradually and lower it again if you notice such problems. `0` means no limit. The same value is written to `Gothic.ini` (`zMaxFPS`), `SystemPack.ini` (`FPS_Limit`) and the GD3D11 `UserSettings.ini` (`FpsLimit`)."
@@ -127,6 +136,9 @@ pl = "⚠️ Więcej kolumn w ekwipunku może pogorszyć wydajność, szczególn
 #   setting       checkbox setting that shows the table (data-visible-if)
 #   title         per language
 #   fields.<Key>  optional: control = "checkbox" | "select" | "text" and the description per language.
+#                 hidden = true leaves the field out of the table, it keeps the template value.
+#                 default = "1" is the page default (INI text), when it should differ from the template.
+#                 Templates stay exact copies of what the game writes, so an update is a plain paste.
 #                 Without it the control and description come from the template's `; ...` comments.
 #                 QuickLoot and MarvinHelper write no comments, their descriptions here are inferred
 #                 from the key names, unclear keys have none.
@@ -171,6 +183,18 @@ KeySelectionInsert = { en = "Keys inserting the selected hint, separated by `,`"
 KeyConsoleToggle = { en = "Keys opening the console, separated by `,`, `+` combines keys" }
 KeyConsoleDeleteWord = { en = "Keys deleting the last word, separated by `,`, `+` combines keys" }
 ChangeSelectionThrottleMs = { en = "Delay in milliseconds between hint selection changes while a key is held" }
+
+[plugins.zGamepad]
+template = "zgamepad.ini"
+setting = "pluginZGamepad"
+title = { en = "zGamepad settings", pl = "Ustawienia zGamepad" }
+
+[plugins.zGamepad.fields]
+Version = { hidden = true }
+# Enabled by default: selecting zGamepad already is the opt-in
+Enabled = { control = "checkbox", default = "1", en = "Enables the gamepad support", pl = "Włącza obsługę pada" }
+Vibration = { control = "checkbox", en = "Enables the gamepad vibration", pl = "Włącza wibracje pada" }
+HintsIconScale = { en = "Scale of the button hint icons", pl = "Skala ikon podpowiedzi przycisków" }
 
 [[scripts]]
 src = "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.2/jszip.min.js"

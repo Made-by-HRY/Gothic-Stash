@@ -64,6 +64,7 @@ export const PLUGINS = {
     zUtilities: { file: `${SYSTEM}gothic.ini`, section: "ZUTILITIES", source: `${PLUGINS_ROOT}zutilities.ini` },
     quickLoot: { file: `${SYSTEM}gothic.ini`, section: "UNION_QUICKLOOT", source: `${PLUGINS_ROOT}quickloot.ini` },
     marvinHelper: { file: `${SYSTEM}gothic.ini`, section: "UNION_MARVINHELPER", source: `${PLUGINS_ROOT}marvinhelper.ini` },
+    zGamepad: { file: `${SYSTEM}gothic.ini`, section: "ZGAMEPAD", source: `${PLUGINS_ROOT}zgamepad.ini` },
 };
 
 export const SOURCE_FILES = [

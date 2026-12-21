@@ -23,6 +23,10 @@ Based on that both the `WindowPosX` and `WindowPosY` in the `SystemPack.ini` wil
 
 {{ settings_table("screenResolution") }}
 
+The window can also be turned off here, to start the game in fullscreen.
+
+{{ settings_table("startupWindowed") }}
+
 
 ## Mouse Settings
 
@@ -33,19 +37,11 @@ altogether with [GRawInput](https://github.com/SaiyansKing/GRawInput/releases/la
 {{ settings_table("mouseSensitivity", "mouseRotationScale", "mouseSmoothing") }}
 
 
-## Gamepad Settings
-
-Want to play with a gamepad? The support is disabled by default, enable it here.
-These settings are saved in the `[ZGAMEPAD]` section of the `Gothic.ini`.
-
-{{ settings_table("gamepadEnabled", "gamepadVibration", "gamepadHintsIconScale") }}
-
-
 ## Interface and Gameplay
 
 Game options, hover over the number next to an option to see what it does.
 
-{{ settings_table("invCatG1Mode", "playVideos", "showUnreadDocsIndicator", "showSummonUI", "showEnableVomit", "showFoodBonus") }}
+{{ settings_table("invCatG1Mode", "playVideos", "showUnreadDocsIndicator", "showSummonUI", "showEnableVomit", "showFoodBonus", "itemHighlight") }}
 
 
 ## Miscellaneous Settings
@@ -61,15 +57,18 @@ The game adds the config sections of its Union plugins to the `Gothic.ini` on th
 Select the plugins whose section should be included right away, with the default values, to edit them before playing.
 Their texts (e.g. quick save messages) are still added by the game, in the language of your game version.
 
-{{ settings_table("pluginZUtilities", "pluginQuickLoot", "pluginMarvinHelper") }}
+{{ settings_table("pluginZUtilities", "pluginQuickLoot", "pluginMarvinHelper", "pluginZGamepad") }}
 
 The settings of a selected plugin appear below, prefilled with its defaults.
+To play with a gamepad, select zGamepad.
 
 {{ plugin_fields_table("zUtilities") }}
 
 {{ plugin_fields_table("quickLoot") }}
 
 {{ plugin_fields_table("marvinHelper") }}
+
+{{ plugin_fields_table("zGamepad") }}
 
 
 ## Download ZIP

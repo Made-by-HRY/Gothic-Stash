@@ -17,23 +17,22 @@ const hash = (...args) => configHash(config(...args));
 describe("zipFileName", () => {
     it("has the Archolos version and a reproducible hash", async () => {
         // Pinned: changes only when the settings, their defaults or the hashing change
-        assert.equal(await zipFileName(config()), "TheChroniclesOfMyrtana_v2.0.0_4f09ae84.zip");
+        assert.equal(await zipFileName(config()), "TheChroniclesOfMyrtana_v2.0.0_c39e2ed1.zip");
     });
 });
 
 describe("configHash", () => {
     it("changes with every setting, plugin, plugin field and language", async () => {
         const changes = {
-            resolution: { width: 1920, height: 1080 },
+            resolution: { width: 2560, height: 1440 },
             mouseSensitivity: 3,
             mouseRotationScale: 1.5,
             mouseSmoothing: 0,
-            gamepadEnabled: true,
-            gamepadVibration: true,
-            gamepadHintsIconScale: 0.5,
             screenResolution: { width: 2560, height: 1440 },
             fpsLimit: 144,
-            invCatG1Mode: false,
+            startupWindowed: false,
+            itemHighlight: false,
+            invCatG1Mode: true,
             playVideos: false,
             showUnreadDocsIndicator: false,
             showSummonUI: false,
@@ -46,12 +45,14 @@ describe("configHash", () => {
             pluginZUtilities: true,
             pluginQuickLoot: true,
             pluginMarvinHelper: true,
+            pluginZGamepad: true,
         };
         assert.deepEqual(Object.keys(changes).sort(), Object.keys(defaultValues()).sort(), "cover new settings here");
 
         const hashes = [await hash(), await hash({}, variants.pl), await hash({}, variants.de)];
         for (const [key, value] of Object.entries(changes)) hashes.push(await hash({ [key]: value }));
         hashes.push(await hash({ pluginQuickLoot: true, "ini:UNION_QUICKLOOT/Key": "KEY_F" }));
+
         assert.equal(new Set(hashes).size, hashes.length);
     });
 

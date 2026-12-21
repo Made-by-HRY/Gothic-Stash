@@ -56,7 +56,9 @@ def define_env(env):
         Collapsible table with every field of a Union plugin section, for archolos/custom_config.md.
 
         Fields, defaults and descriptions come from the plugin's section template (its `; ...` comments),
-        [plugins.<id>.fields.<Key>] in custom_config.toml can set the control and the description per language.
+        [plugins.<id>.fields.<Key>] in custom_config.toml can set the control and the description per language,
+        hide the field (`hidden = true`), so it keeps the template value, or set a page default
+        (`default`, INI text) that differs from the template.
         Descriptions are Zensical annotations. The block is hidden until the plugin's checkbox is ticked.
         """
         plugin = custom_config["plugins"][plugin_id]
@@ -69,6 +71,8 @@ def define_env(env):
         rows, notes = [], []
         for key, comments in fields:
             override = overrides.get(key, {})
+            if override.get("hidden"):
+                continue
             description = override.get(language) or override.get(DEFAULT_LANGUAGE) or _comment_description(comments)
             control, options = _field_control(comments, override.get("control"))
             marker = ""
@@ -81,6 +85,11 @@ def define_env(env):
                 if re.search(r'["{}|]', encoded):
                     raise ValueError(f"{plugin_id}: {key} has options that can't be put in an attribute: {encoded}")
                 attributes += f' data-options="{encoded}"'
+            if "default" in override:
+                default = str(override["default"])
+                if re.search(r'["{}|]', default):
+                    raise ValueError(f"{plugin_id}: {key} has a default that can't be put in an attribute: {default}")
+                attributes += f' data-default="{default}"'
             rows.append(f"| `{key}`{marker} | [](){{ {attributes} }} |")
 
         title = plugin["title"].get(language) or plugin["title"][DEFAULT_LANGUAGE]

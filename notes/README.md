@@ -39,8 +39,8 @@ Last reviewed: 2026-12-16.
 - **German keyboard layout.** Confirm `00000407` (the placeholder in `archolos_variants.json`).
   *Why:* it was set from the earlier decision, not from German 2.0 files.
 - **Review the 22 + 4 values taken from the pre-2.0 config** (table in archolos-config.md).
-  *Why:* some are probably leftovers from manual tests, not recommendations, e.g. `zStartupWindowed=1`,
-  the volumes and `reserveInMb=299`. Every user gets them.
+  *Why:* some are probably leftovers from manual tests, not recommendations, e.g. the volumes
+  and `reserveInMb=299`. `zStartupWindowed`, `zHighLightScale` and the FPS limits are settled (page settings). Every user gets them.
 - **GD3D11 `UserSettings.ini` for 2.0.** Keep the old 52-key file, or let the patcher add missing keys.
   *Why:* 2.0 writes only non-default keys. A sparse file without `[Display] Width/Height` would silently ignore
   the resolution setting.
