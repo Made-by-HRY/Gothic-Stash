@@ -1,5 +1,9 @@
-/* Controls created by archolos_custom_config/main.js */
-article .config-control {
+/*
+ * Controls created by archolos_custom_config/main.js.
+ * Not checkboxes: a percentage width shrinks them in columns that hold only checkboxes
+ * (the column is sized from its content, 50% of it was 10px instead of the native 13px).
+ */
+article .config-control:not([type="checkbox"]) {
     min-width: 50%;
     max-width: 50%;
     border: 2px solid var(--md-primary-fg-color);
@@ -43,6 +47,67 @@ article .md-typeset__table table:not([class]) th {
 .md-typeset .annotate .md-typeset__table,
 .md-typeset .annotate table {
     overflow: visible;
+}
+
+/*
+ * Plugin field tables (plugin_fields_table() in macros/) use the full width of their <details>,
+ * with the controls column taking half of it and the text inputs / selects filling that column.
+ */
+article details .md-typeset__table,
+article details .md-typeset__table table:not([class]) {
+    display: table;
+    width: 100%;
+}
+
+article details .md-typeset__table td:last-child {
+    width: 50%;
+}
+
+article details .config-control:not([type="checkbox"]) {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+}
+
+/*
+ * Theme green instead of the Windows accent (blue) on checkboxes and dropdowns.
+ * accent-color covers checkboxes in Edge, Chrome and Firefox. The open dropdown list is drawn by the
+ * browser and ignores it, only Chromium's customizable select (appearance: base-select, Edge/Chrome 135+)
+ * can restyle it. Firefox keeps its native list.
+ */
+article .config-control {
+    accent-color: var(--md-primary-fg-color);
+}
+
+@supports (appearance: base-select) {
+    article select.config-control,
+    article select.config-control::picker(select) {
+        appearance: base-select;
+    }
+
+    /* base-select brings its own padding and rounded corners, match the text inputs instead */
+    article select.config-control {
+        padding: 1px 2px;
+        border-radius: 0;
+    }
+
+    article select.config-control::picker(select) {
+        border: 2px solid var(--md-primary-fg-color);
+        color: var(--md-default-fg-color);
+        background-color: var(--md-default-bg-color);
+    }
+
+    article select.config-control option:hover,
+    article select.config-control option:focus-visible {
+        background-color: color-mix(in srgb, var(--md-primary-fg-color) 20%, transparent);
+        outline: none;
+    }
+
+    article select.config-control option:checked {
+        color: var(--md-primary-bg-color);
+        background-color: var(--md-primary-fg-color);
+    }
 }
 
 article #download-zip-button {
