@@ -29,6 +29,8 @@ nav = [
 variant = "modern"
 language = "en"
 features = ["navigation.indexes"]
+# Template overrides, e.g. the language picker keeping the current page (partials/alternate.html)
+custom_dir = "overrides"
 
 [project.theme.icon]
 repo = "fontawesome/brands/github"

@@ -34,6 +34,8 @@ STAGING_DIR = ROOT / "build" / "i18n"
 PRIVACY_CACHE_DIR = ".cache/plugin/privacy"
 
 IGNORE = shutil.ignore_patterns(".*")
+# Language flags of the picker, `flag = "<name>"` in languages.toml is docs/<FLAGS_DIR>/<name>.svg
+FLAGS_DIR = "assets/images/flags"
 
 
 def main() -> None:
@@ -135,6 +137,11 @@ def validate_languages(base: dict, default_lang: str, languages: dict[str, dict]
         if lang != default_lang and (docs_dir / lang).exists():
             sys.exit(f"docs/{lang} clashes with the output folder of language '{lang}'")
 
+    for lang, info in languages.items():
+        flag = info.get("flag")
+        if flag and not (docs_dir / FLAGS_DIR / f"{flag}.svg").exists():
+            sys.exit(f"Flag of language '{lang}' is missing: docs/{FLAGS_DIR}/{flag}.svg")
+
 
 def macros_module_paths(base: dict) -> list[Path]:
     """The local macros module (`<name>.py` or `<name>/` package folder), if the macros plugin is used."""
@@ -158,6 +165,8 @@ def build_alternate(base: dict, default_lang: str, languages: dict[str, dict]) -
             "name": info["name"],
             "link": base_path if lang == default_lang else f"{base_path}{lang}/",
             "lang": lang,
+            # Picker icon, relative to the docs folder (overrides/partials/alternate.html)
+            **({"flag": f"{FLAGS_DIR}/{info['flag']}.svg"} if info.get("flag") else {}),
         }
         for lang, info in languages.items()
     ]
@@ -168,7 +177,11 @@ def make_config(base: dict, lang: str, default_lang: str, info: dict, alternate:
     config = copy.deepcopy(base)
     config["docs_dir"] = "docs"
     config["site_dir"] = "site"
-    config.setdefault("theme", {})["language"] = lang
+    theme = config.setdefault("theme", {})
+    theme["language"] = lang
+    # The build runs in the stage folder, point at the project's template overrides
+    if "custom_dir" in theme:
+        theme["custom_dir"] = (ROOT / theme["custom_dir"]).as_posix()
     config.setdefault("extra", {})["alternate"] = alternate
     if lang != default_lang:
         config["site_url"] = base["site_url"].rstrip("/") + f"/{lang}/"

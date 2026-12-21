@@ -12,6 +12,19 @@ article .config-control:not([type="checkbox"]) {
     font-size: 1em;
 }
 
+/* Language flags of the picker (overrides/partials/alternate.html), the outline keeps white stripes visible */
+.lang-flag {
+    width: 1.05rem;
+    height: 0.7rem;
+    border-radius: 2px;
+    box-shadow: 0 0 0 1px rgb(0 0 0 / 0.2);
+    vertical-align: middle;
+}
+
+.md-select__link .lang-flag {
+    margin-right: 0.4rem;
+}
+
 article ::placeholder {
     color: var(--md-default-fg-color);
     opacity: 0.45;

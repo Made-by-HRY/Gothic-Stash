@@ -1,0 +1,37 @@
+{#-
+  Language picker that keeps the current page and shows language flags.
+  Copy of zensical_ui's partials/alternate.html with these changes:
+  - links go to <language root> + <page path>. Every page exists in every language
+    (build_docs.py falls back to the English page), so the target always exists;
+  - the button shows the current language's flag, the list a flag per language
+    (`flag` from languages.toml, local SVGs), languages without one keep the translate icon.
+  Based on https://github.com/privacyguides/privacyguides.org/blob/main/theme/partials/alternate.html
+-#}
+{% set page_path = page.url if page and page.url else "" %}
+{% set current = config.extra.alternate | selectattr("lang", "equalto", config.theme.language) | first %}
+<div class="md-header__option">
+  <div class="md-select">
+    <button class="md-header__button md-icon" aria-label="{{ lang.t('select.language') }}">
+      {% if current and current.flag %}
+        <img src="{{ current.flag | url }}" alt="" class="lang-flag" width="21" height="14">
+      {% else %}
+        {% set icon = config.theme.icon.alternate or "material/translate" %}
+        {% include ".icons/" ~ icon ~ ".svg" %}
+      {% endif %}
+    </button>
+    <div class="md-select__inner">
+      <ul class="md-select__list">
+        {% for alt in config.extra.alternate %}
+          <li class="md-select__item">
+            <a href="{{ (alt.link ~ page_path) | url }}" hreflang="{{ alt.lang }}" class="md-select__link">
+              {% if alt.flag %}
+                <img src="{{ alt.flag | url }}" alt="" class="lang-flag" width="21" height="14">
+              {% endif %}
+              {{ alt.name }}
+            </a>
+          </li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+</div>
