@@ -5,7 +5,7 @@ name: Release
 # Releases are meant to be immutable (repo Settings > General > Releases > "Enable release immutability"):
 # a published release, its assets and its tag can't change. So the release is created as a draft,
 # the assets are attached, and only then it's published. An existing tag is never reused or moved,
-# a second release on the same day gets the tag `YYYY-MM-DD.2` and so on.
+# tags are `YYYY.MM.DD.N`, where N counts the releases of that (UTC) day from 1.
 on:
   push:
     branches:
@@ -51,9 +51,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          base="$(date -u +'%Y-%m-%d')"
-          tag="$base"
+          base="$(date -u +'%Y.%m.%d')"
           n=1
+          tag="$base.$n"
           while git ls-remote --exit-code --tags origin "refs/tags/$tag" > /dev/null || gh release view "$tag" > /dev/null 2>&1; do
             n=$((n + 1))
             tag="$base.$n"
