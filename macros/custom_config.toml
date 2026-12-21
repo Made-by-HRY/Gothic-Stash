@@ -45,6 +45,22 @@ pl = "Animacja wymiotów NPC"
 en = "Food bonus info"
 pl = "Informacja o bonusie potrawki"
 
+[labels."resolution:text"]
+en = "Game resolution"
+pl = "Rozdzielczość gry"
+
+[labels."resolution:select"]
+en = "Common resolutions"
+pl = "Popularne rozdzielczości"
+
+[labels."screenResolution:text"]
+en = "Screen resolution"
+pl = "Rozdzielczość ekranu"
+
+[labels."screenResolution:select"]
+en = "Common screen resolutions"
+pl = "Popularne rozdzielczości ekranu"
+
 [labels.startupWindowed]
 en = "Start the game in a window"
 pl = "Uruchom grę w oknie"
@@ -112,6 +128,20 @@ pl = "Animacja odruchów wymiotnych u NPC."
 [notes.showFoodBonus]
 en = "Shows in a stew's name whether you've already tasted it."
 pl = "Informacja w nazwie potrawki, czy została spróbowana."
+
+[notes."resolution:text"]
+en = "Type it, e.g. `1920x1080`, or pick one from the list below. Only the last change counts."
+pl = "Wpisz ją, np. `1920x1080`, albo wybierz z listy poniżej. Liczy się tylko ostatnia zmiana."
+
+[notes."screenResolution:text"]
+en = "Must be bigger than the game resolution (shown as a hint while empty), otherwise the window isn't centered. Type it, e.g. `2560x1440`, or pick one from the list below, only the last change counts. `WindowPosX` and `WindowPosY` in the `SystemPack.ini` are calculated from it and the game resolution. Leave it empty to not center the window."
+pl = "Musi być większa niż rozdzielczość gry (podpowiedź, gdy pole jest puste), inaczej okno nie zostanie wyśrodkowane. Wpisz ją, np. `2560x1440`, albo wybierz z listy poniżej, liczy się tylko ostatnia zmiana. Na jej podstawie i rozdzielczości gry zostaną obliczone wartości `WindowPosX` i `WindowPosY` w pliku `SystemPack.ini`. Zostaw puste, żeby nie wyśrodkowywać okna."
+
+# [details.<id>]  settings_details(<id>, ...): settings table in a collapsible block, shown while `setting` is ticked.
+
+[details.centerWindow]
+setting = "startupWindowed"
+title = { en = "Center the window", pl = "Wyśrodkuj okno" }
 
 [notes.startupWindowed]
 en = "Recommended: the game is less likely to crash when you switch to another program with Alt+Tab."

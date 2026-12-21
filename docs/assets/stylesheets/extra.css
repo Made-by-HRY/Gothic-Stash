@@ -17,6 +17,16 @@ article ::placeholder {
     opacity: 0.45;
 }
 
+/* Dropdown showing a fallback value (resolutionSelect fallbackFrom): faded text like ::placeholder,
+   the border and the open list stay at full strength */
+article select.config-control.is-placeholder {
+    color: color-mix(in srgb, var(--md-default-fg-color) 45%, transparent);
+}
+
+article select.config-control.is-placeholder option {
+    color: var(--md-default-fg-color);
+}
+
 article .md-typeset__table {
     display: table;
     margin: 1em auto;

@@ -128,12 +128,17 @@ export const SETTINGS = {
         ini: value => ({ VIDEO: { zStartupWindowed: value } }),
     },
 
-    // Screen resolution used to center the game window, null = don't center.
+    // Screen resolution used to center the game window, null = don't center. Only for window mode,
+    // the page shows its controls only while startupWindowed is ticked.
     screenResolution: {
         default: null,
-        controls: { text: resolutionText({ optional: true, placeholderFrom: "resolution" }) },
-        ini: (screen, { resolution }) => {
-            const { x, y } = centeredWindowPosition(screen, resolution);
+        controls: {
+            // While empty, the game resolution hints at the smallest screen that can center it
+            text: resolutionText({ optional: true, fallbackFrom: "resolution" }),
+            select: resolutionSelect(RESOLUTIONS, { fallbackFrom: "resolution" }),
+        },
+        ini: (screen, { resolution, startupWindowed }) => {
+            const { x, y } = centeredWindowPosition(startupWindowed ? screen : null, resolution);
             return { DEBUG: { WindowPosX: x, WindowPosY: y } };   // SystemPack.ini
         },
     },
@@ -200,7 +205,8 @@ export const SETTINGS = {
 };
 
 function centeredWindowPosition(screen, game) {
-    if (!screen) {
+    // A window bigger than the screen can't be centered, it would get negative positions
+    if (!screen || screen.width < game.width || screen.height < game.height) {
         return { x: 0, y: 0 };
     }
     // X and Y are swapped in SystemPack.ini

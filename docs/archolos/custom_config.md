@@ -9,23 +9,14 @@ Then use this site to generate a working recommended configuration that should m
 The configuration will be based on the [latest release](https://github.com/Made-by-HRY/Gothic-Stash/releases/latest/).
 
 
-## Set Game Resolution
+## Display Settings
 
-Only the last change matters, either enter it manually or select a resolution from the list.
+Set the game resolution and choose between window mode and fullscreen.
+In window mode the window can also be centered on your screen, enter your screen resolution for that.
 
-{{ settings_table("resolution:text", "resolution:select") }}
+{{ settings_table("resolution:text", "resolution:select", "startupWindowed") }}
 
-
-## Center Window
-
-Maybe you want to play in a window, centered on your screen? To do that, provide your screen resolution below. 
-Based on that both the `WindowPosX` and `WindowPosY` in the `SystemPack.ini` will be calculated.
-
-{{ settings_table("screenResolution") }}
-
-The window can also be turned off here, to start the game in fullscreen.
-
-{{ settings_table("startupWindowed") }}
+{{ settings_details("centerWindow", "screenResolution:text", "screenResolution:select") }}
 
 
 ## Mouse Settings

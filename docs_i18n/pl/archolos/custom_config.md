@@ -9,23 +9,14 @@ Więc użyj tej strony do wygenerowania sprawnej rekomendowanej konfiguracji, kt
 Konfiguracja będzie oparta o [najnowsze wydanie](https://github.com/Made-by-HRY/Gothic-Stash/releases/latest/).
 
 
-## Ustaw Rozdzielczość Gry
+## Ustawienia Ekranu
 
-Tylko ostatnia zmiana się liczy albo wpisz ręcznie, albo wybierz z listy.
+Ustaw rozdzielczość gry i wybierz między trybem okna a pełnym ekranem.
+W trybie okna możesz też wyśrodkować okno na ekranie, podaj w tym celu rozdzielczość swojego ekranu.
 
-{{ settings_table("resolution:text", "resolution:select") }}
+{{ settings_table("resolution:text", "resolution:select", "startupWindowed") }}
 
-
-## Wyśrodkuj Okno
-
-Może chcesz, aby okno gry było wyśrodkowane na ekranie? Żeby tak było, podaj rozdzielczość swojego ekranu poniżej. 
-Opierając się na rozdzielczości ekranu i rozdzielczości gry, zostaną obliczone wartości `WindowPosX` i `WindowPosY` w pliku `SystemPack.ini`.
-
-{{ settings_table("screenResolution") }}
-
-Tutaj możesz też wyłączyć okno, żeby uruchamiać grę na pełnym ekranie.
-
-{{ settings_table("startupWindowed") }}
+{{ settings_details("centerWindow", "screenResolution:text", "screenResolution:select") }}
 
 
 ## Ustawienia Myszy

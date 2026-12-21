@@ -78,19 +78,20 @@ export function optionSelect(options) {
  * Free text resolution input ("1920x1080").
  * optional:        an empty input resets the value to null
  * placeholderFrom: setting key whose value is shown as placeholder (defaults to own key)
+ * fallbackFrom:    setting key shown as placeholder while the own value is empty
  */
-export function resolutionText({ optional = false, placeholderFrom } = {}) {
+export function resolutionText({ optional = false, placeholderFrom, fallbackFrom } = {}) {
     return ({ key, store }) => {
         const input = document.createElement("input");
         input.type = "text";
 
-        const source = placeholderFrom ?? key;
+        const sources = [placeholderFrom ?? key, fallbackFrom].filter(Boolean);
         const showPlaceholder = () => {
-            const value = store.get(source);
+            const value = sources.map(source => store.get(source)).find(Boolean);
             input.placeholder = value ? formatResolution(value) : "";
         };
         showPlaceholder();
-        store.subscribe(source, showPlaceholder);
+        for (const source of sources) store.subscribe(source, showPlaceholder);
 
         input.addEventListener("change", () => {
             const value = parseResolution(input.value);
@@ -104,8 +105,11 @@ export function resolutionText({ optional = false, placeholderFrom } = {}) {
     };
 }
 
-/** Resolution dropdown. Shows no selection when the value isn't one of the options. */
-export function resolutionSelect(resolutions) {
+/**
+ * Resolution dropdown. Shows no selection when the value isn't one of the options.
+ * fallbackFrom: setting key shown (as a placeholder, `is-placeholder` class) while the own value is empty
+ */
+export function resolutionSelect(resolutions, { fallbackFrom } = {}) {
     return ({ key, store }) => {
         const select = document.createElement("select");
         for (const resolution of resolutions) {
@@ -114,11 +118,15 @@ export function resolutionSelect(resolutions) {
             select.append(option);
         }
 
-        const sync = value => {
-            select.value = value ? formatResolution(value) : "";
+        const sync = () => {
+            const own = store.get(key);
+            const shown = own ?? (fallbackFrom ? store.get(fallbackFrom) : null);
+            select.value = shown ? formatResolution(shown) : "";
+            select.classList.toggle("is-placeholder", !own && Boolean(shown));
         };
-        sync(store.get(key));
+        sync();
         store.subscribe(key, sync);
+        if (fallbackFrom) store.subscribe(fallbackFrom, sync);
 
         select.addEventListener("change", () => store.set(key, parseResolution(select.value)));
         return select;

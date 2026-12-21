@@ -29,6 +29,19 @@ def define_env(env):
         to pick a specific control. Labels come from custom_config.toml in the build language,
         falling back to English. A table without any labels is a single centered column.
         """
+        return "\n".join(settings_lines(rows))
+
+    @env.macro
+    def settings_details(details_id: str, *rows: str) -> str:
+        """
+        settings_table() in a collapsible block, shown only while a setting is ticked, like the plugin tables.
+        [details.<id>] in custom_config.toml has the toggling `setting` and the `title` per language.
+        """
+        details = custom_config["details"][details_id]
+        title = details["title"].get(language) or details["title"][DEFAULT_LANGUAGE]
+        return "\n".join(_toggled_details(details["setting"], title, settings_lines(rows)))
+
+    def settings_lines(rows: tuple[str, ...]) -> list[str]:
         notes = []
 
         def marker(row: str) -> str:
@@ -48,7 +61,7 @@ def define_env(env):
             lines += [f"| {placeholder}{mark} |" for _, placeholder, mark in cells]
         if notes:
             lines = _annotated(lines, notes)
-        return "\n".join(lines)
+        return lines
 
     @env.macro
     def plugin_fields_table(plugin_id: str) -> str:
@@ -93,18 +106,8 @@ def define_env(env):
             rows.append(f"| `{key}`{marker} | [](){{ {attributes} }} |")
 
         title = plugin["title"].get(language) or plugin["title"][DEFAULT_LANGUAGE]
-        # Plain <details> (what `??? abstract` renders) instead of `???`: md_in_html blocks don't nest
-        # reliably inside the indented `???` content, the annotation list would end up as a code block
-        lines = [
-            f'<div data-visible-if="{plugin["setting"]}" hidden markdown>',
-            '<details class="abstract" markdown>',
-            f"<summary>{html.escape(title)}</summary>",
-            *_annotated(["| | |", "|:--|--:|", *rows], [_escape_note(note) for note in notes]),
-            "",
-            "</details>",
-            "</div>",
-        ]
-        return "\n".join(lines)
+        table = _annotated(["| | |", "|:--|--:|", *rows], [_escape_note(note) for note in notes])
+        return "\n".join(_toggled_details(plugin["setting"], title, table))
 
     @env.macro
     def custom_config_scripts() -> str:
@@ -154,6 +157,24 @@ def _annotated(block: list[str], notes: list[str]) -> list[str]:
         "</div>",
         "",
         *(f"{i}. {note}" for i, note in enumerate(notes, 1)),
+    ]
+
+
+def _toggled_details(setting: str, title: str, block: list[str]) -> list[str]:
+    """
+    Collapsible block, hidden while `setting` is falsy (data-visible-if, see main.js).
+    Plain <details> (what `??? abstract` renders) instead of `???`: md_in_html blocks don't nest
+    reliably inside the indented `???` content, the annotation list would end up as a code block.
+    Open by default: it only shows once its setting is ticked, and then hints at what can be set.
+    """
+    return [
+        f'<div data-visible-if="{setting}" hidden markdown>',
+        '<details class="abstract" open markdown>',
+        f"<summary>{html.escape(title)}</summary>",
+        *block,
+        "",
+        "</details>",
+        "</div>",
     ]
 
 

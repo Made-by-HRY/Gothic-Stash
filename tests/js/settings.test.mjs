@@ -57,6 +57,16 @@ describe("resolution and window centering", () => {
     it("doesn't center without a screen resolution", () => {
         assert.deepEqual(collectIniValues(withValues({ screenResolution: null })).DEBUG, { WindowPosX: 0, WindowPosY: 0 });
     });
+
+    it("doesn't center when the screen is smaller than the game resolution", () => {
+        const values = withValues({ resolution: { width: 1920, height: 1080 }, screenResolution: { width: 1600, height: 900 } });
+        assert.deepEqual(collectIniValues(values).DEBUG, { WindowPosX: 0, WindowPosY: 0 });
+    });
+
+    it("doesn't center in fullscreen, the screen resolution only applies to window mode", () => {
+        const values = withValues({ startupWindowed: false, screenResolution: { width: 2560, height: 1440 } });
+        assert.deepEqual(collectIniValues(values).DEBUG, { WindowPosX: 0, WindowPosY: 0 });
+    });
 });
 
 describe("plugins", () => {
