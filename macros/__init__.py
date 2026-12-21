@@ -21,15 +21,19 @@ def define_env(env):
     custom_config = _load_toml("custom_config.toml")
 
     @env.macro
-    def settings_table(*rows: str) -> str:
+    def settings_table(*rows: str, select_all: bool = False) -> str:
         """
         Markdown table of setting controls for archolos/custom_config.md.
 
         Each row is a setting ID from archolos_custom_config/settings.js, or "<setting>:<control>"
         to pick a specific control. Labels come from custom_config.toml in the build language,
         falling back to English. A table without any labels is a single centered column.
+        `select_all=True` puts a button above the table that ticks or unticks all rows (checkboxes only).
         """
-        return "\n".join(settings_lines(rows))
+        lines = settings_lines(rows)
+        if select_all:
+            lines = [select_all_button(rows), "", *lines]
+        return "\n".join(lines)
 
     @env.macro
     def settings_details(details_id: str, *rows: str) -> str:
@@ -40,6 +44,15 @@ def define_env(env):
         details = custom_config["details"][details_id]
         title = details["title"].get(language) or details["title"][DEFAULT_LANGUAGE]
         return "\n".join(_toggled_details(details["setting"], title, settings_lines(rows)))
+
+    def select_all_button(rows: tuple[str, ...]) -> str:
+        """Button toggling the settings of all rows, see bindSelectAll() in main.js."""
+        select, deselect = (html.escape(_label(custom_config["select_all"], name, language)) for name in ("select", "deselect"))
+        settings = " ".join(row.partition(":")[0] for row in rows)
+        return (
+            f'<button type="button" class="md-button select-all-button" data-select-all="{settings}"'
+            f' data-deselect-label="{deselect}">{select}</button>'
+        )
 
     def settings_lines(rows: tuple[str, ...]) -> list[str]:
         notes = []

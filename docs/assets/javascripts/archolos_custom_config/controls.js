@@ -41,7 +41,9 @@ export function checkbox() {
     return ({ key, store }) => {
         const input = document.createElement("input");
         input.type = "checkbox";
-        input.checked = Boolean(store.get(key));
+        const sync = value => { input.checked = Boolean(value); };
+        sync(store.get(key));
+        store.subscribe(key, sync);   // also changed by the "Select all" button
         input.addEventListener("change", () => store.set(key, input.checked));
         return input;
     };

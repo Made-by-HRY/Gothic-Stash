@@ -7,6 +7,7 @@
 #                 (or "<setting>:<control>" when the page picks a specific control).
 # [notes.<row>]   Optional annotation (tooltip) of a settings_table() row per language, Markdown allowed.
 #                 icon: shown in the row before the annotation marker (all languages).
+# [select_all]    Texts of the button above a settings_table(..., select_all=True): select, and deselect when all are ticked.
 # [details.<id>]  settings_details(<id>, ...): settings table in a collapsible block, shown while `setting` is ticked.
 # [plugins.<id>]  plugin_fields_table(<id>), see below.
 # [[scripts]]     Script tags from custom_config_scripts(), in order. Every key is an HTML attribute.
@@ -140,6 +141,18 @@ de = "MarvinHelper"
 en = "zGamepad"
 pl = "zGamepad"
 de = "zGamepad"
+
+# Button above the Union plugins table
+
+[select_all.select]
+en = "Select all"
+pl = "Zaznacz wszystkie"
+de = "Alle auswählen"
+
+[select_all.deselect]
+en = "Deselect all"
+pl = "Odznacz wszystkie"
+de = "Alle abwählen"
 
 # Tooltips
 

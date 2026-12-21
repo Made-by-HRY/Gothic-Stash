@@ -98,6 +98,26 @@ function bindVisibility(root, store) {
     }
 }
 
+/**
+ * `[data-select-all="settingKey settingKey"]` buttons tick all the listed checkbox settings,
+ * or untick them (with the `data-deselect-label` text) when all are already ticked.
+ */
+function bindSelectAll(root, store) {
+    for (const button of root.querySelectorAll("[data-select-all]")) {
+        const keys = button.dataset.selectAll.split(" ");
+        const selectLabel = button.textContent;
+        const allSelected = () => keys.every(key => store.get(key));
+        const sync = () => { button.textContent = allSelected() ? button.dataset.deselectLabel : selectLabel; };
+        sync();
+        for (const key of keys) store.subscribe(key, sync);
+
+        button.addEventListener("click", () => {
+            const value = !allSelected();
+            for (const key of keys) store.set(key, value);
+        });
+    }
+}
+
 // endregion
 
 // region ZIP
@@ -156,6 +176,7 @@ function init() {
     const store = createStore(SETTINGS);
     mountControls(document, store);
     bindVisibility(document, store);
+    bindSelectAll(document, store);
 
     // Plugin field defaults come from the section templates, the rest of the page doesn't wait for them
     const fieldsReady = mountPluginFields(document, store, { fetchSource, controlClass: CONTROL_CLASS })

@@ -48,10 +48,9 @@ Gra dodaje sekcje konfiguracji swoich pluginów Union do pliku `Gothic.ini` przy
 Wybierz pluginy, których sekcja ma zostać dodana od razu, z domyślnymi wartościami, żeby edytować je przed grą.
 Ich teksty (np. komunikaty szybkiego zapisu) i tak doda gra, w języku twojej wersji gry.
 
-{{ settings_table("pluginZUtilities", "pluginQuickLoot", "pluginMarvinHelper", "pluginZGamepad") }}
+{{ settings_table("pluginZUtilities", "pluginQuickLoot", "pluginMarvinHelper", "pluginZGamepad", select_all=True) }}
 
 Ustawienia wybranego pluginu pojawią się poniżej, z wypełnionymi domyślnymi wartościami.
-Żeby grać na padzie, wybierz zGamepad.
 Pola z klawiszami używają nazw klawiszy silnika gry, np. `KEY_F` lub `MOUSE_BUTTONRIGHT`, ich pełna lista jest w
 [zInput_Const.h](https://gitlab.com/union-framework/gothic-api/-/blob/main/ZenGin/Gothic_II_Addon/API/zInput_Const.h).
 

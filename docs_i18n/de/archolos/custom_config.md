@@ -48,10 +48,9 @@ Das Spiel fügt die Konfigurationsabschnitte seiner Union-Plugins beim ersten St
 Wähle die Plugins aus, deren Abschnitt gleich mit den Standardwerten enthalten sein soll, um ihn vor dem Spielen anzupassen.
 Ihre Texte (z. B. Meldungen beim Schnellspeichern) fügt weiterhin das Spiel hinzu, in der Sprache deiner Spielversion.
 
-{{ settings_table("pluginZUtilities", "pluginQuickLoot", "pluginMarvinHelper", "pluginZGamepad") }}
+{{ settings_table("pluginZUtilities", "pluginQuickLoot", "pluginMarvinHelper", "pluginZGamepad", select_all=True) }}
 
 Die Einstellungen eines ausgewählten Plugins erscheinen unten, mit den Standardwerten vorausgefüllt.
-Um mit einem Gamepad zu spielen, wähle zGamepad aus.
 Felder mit Tasten verwenden die Tastennamen der Spiel-Engine, z. B. `KEY_F` oder `MOUSE_BUTTONRIGHT`, die vollständige Liste steht in
 [zInput_Const.h](https://gitlab.com/union-framework/gothic-api/-/blob/main/ZenGin/Gothic_II_Addon/API/zInput_Const.h).
 

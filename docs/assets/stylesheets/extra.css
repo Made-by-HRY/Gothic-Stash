@@ -133,6 +133,14 @@ article .config-control {
     }
 }
 
+/* Above a settings table (settings_table(..., select_all=True)), smaller than the download button */
+article .md-button.select-all-button {
+    display: block;
+    margin: 1em auto;
+    padding: 0.3em 1em;
+    cursor: pointer;
+}
+
 article #download-zip-button {
     display: table;
     margin: 1em auto;
