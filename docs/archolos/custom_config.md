@@ -21,7 +21,7 @@ In window mode the window can also be centered on your screen, enter your screen
 
 ## Mouse Settings
 
-Using a new mouse with high pooling rate and high DPI? Then the default mouse settings aren't optimal, 
+Using a new mouse with high polling rate and high DPI? Then the default mouse settings aren't optimal, 
 set the `Mouse sensitivity` to `3` and see how much better it is. Apart from that you could try to bypass the default system 
 altogether with [GRawInput](https://github.com/SaiyansKing/GRawInput/releases/latest).
 
@@ -30,7 +30,7 @@ altogether with [GRawInput](https://github.com/SaiyansKing/GRawInput/releases/la
 
 ## Interface and Gameplay
 
-Game options, hover over the number next to an option to see what it does.
+Game options, click the ⊕ next to an option to see what it does.
 
 {{ settings_table("invCatG1Mode", "playVideos", "showUnreadDocsIndicator", "showSummonUI", "showEnableVomit", "showFoodBonus", "itemHighlight") }}
 
@@ -52,6 +52,8 @@ Their texts (e.g. quick save messages) are still added by the game, in the langu
 
 The settings of a selected plugin appear below, prefilled with its defaults.
 To play with a gamepad, select zGamepad.
+Key fields use the game engine's key names, e.g. `KEY_F` or `MOUSE_BUTTONRIGHT`, the full list is in
+[zInput_Const.h](https://gitlab.com/union-framework/gothic-api/-/blob/main/ZenGin/Gothic_II_Addon/API/zInput_Const.h).
 
 {{ plugin_fields_table("zUtilities") }}
 
@@ -64,8 +66,8 @@ To play with a gamepad, select zGamepad.
 
 ## Download ZIP
 
-After setting all the options to your preferences click the button below.  
-Please be patient the scripts have to process all of your inputs and modify the recommended settings, 
+After setting all the options to your preferences, click the button below.  
+Please be patient, the scripts have to process all of your inputs and modify the recommended settings,
 so it might take some time.
 
 [Download Custom Configuration With All The Settings Set Above](#download-zip){ .md-button .md-button--primary #download-zip-button }  

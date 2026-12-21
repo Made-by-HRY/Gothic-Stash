@@ -71,6 +71,7 @@ def main() -> None:
 
         if lang != default_lang:
             report_coverage(lang, docs_dir, I18N_DIR / lang)
+            report_text_coverage(lang, default_lang, macros_module_paths(base))
             if (I18N_DIR / lang).is_dir():
                 shutil.copytree(I18N_DIR / lang, stage_docs, ignore=IGNORE, dirs_exist_ok=True)
 
@@ -82,6 +83,12 @@ def main() -> None:
                 shutil.copy2(path, stage)
 
         config = make_config(base, lang, default_lang, languages[lang], alternate)
+        # Only pages written in this language: English fallback pages keep their English title
+        own_pages = docs_dir if lang == default_lang else I18N_DIR / lang
+        mismatches = check_nav_titles(lang, config.get("nav", []), stage_docs, own_pages, base["site_name"])
+        if mismatches and args.strict:
+            sys.exit(f"[{lang}] nav titles don't match the page titles, see above")
+
         config_path = stage / "zensical.toml"
         config_path.write_bytes(tomli_w.dumps({"project": config}).encode("utf-8"))
 
@@ -197,6 +204,66 @@ def report_coverage(lang: str, docs_dir: Path, lang_dir: Path) -> None:
         print(f"[{lang}]   English fallback: {page.as_posix()}")
     for page in orphans:
         print(f"[{lang}]   No English original: {page.as_posix()}")
+
+
+def report_text_coverage(lang: str, default_lang: str, macros_paths: list[Path]) -> None:
+    """
+    Texts of the macro data (e.g. custom_config.toml labels and tooltips) without a translation.
+    A text is any table with a `<default_lang> = "..."` entry, the other languages are its siblings.
+    """
+    def walk(node, path: str):
+        if isinstance(node, dict):
+            if isinstance(node.get(default_lang), str):
+                yield path, lang in node
+            for key, value in node.items():
+                yield from walk(value, f"{path}.{key}" if path else key)
+        elif isinstance(node, list):
+            for i, value in enumerate(node):
+                yield from walk(value, f"{path}[{i}]")
+
+    for folder in (path for path in macros_paths if path.is_dir()):
+        for toml in sorted(folder.glob("*.toml")):
+            texts = list(walk(load_toml(toml), ""))
+            missing = [path for path, translated in texts if not translated]
+            name = toml.relative_to(ROOT).as_posix()
+            print(f"[{lang}] {name}: translated {len(texts) - len(missing)}/{len(texts)} texts")
+            if missing and len(missing) < len(texts):
+                for path in missing:
+                    print(f"[{lang}]   English fallback: {path}")
+
+
+def page_title(path: Path) -> str | None:
+    """The `# Title` of a Markdown page, after the front matter."""
+    lines = path.read_text(encoding="utf-8").splitlines()
+    if lines and lines[0].strip() == "---":
+        lines = lines[lines.index("---", 1) + 1:] if "---" in lines[1:] else lines
+    return next((line[2:].strip() for line in lines if line.startswith("# ")), None)
+
+
+def check_nav_titles(lang: str, nav, docs_dir: Path, own_pages: Path, site_name: str) -> list[str]:
+    """
+    Translated nav titles should match the titles of the pages they link to.
+    Checks the pages in own_pages only, and skips pages titled with the site name (the home page).
+    """
+    mismatches = []
+
+    def walk(items):
+        for item in items if isinstance(items, list) else [items]:
+            if not isinstance(item, dict):
+                continue
+            for title, target in item.items():
+                if isinstance(target, str):
+                    page = docs_dir / target
+                    heading = page_title(page) if (own_pages / target).exists() else None
+                    if heading and heading != site_name and heading != title:
+                        mismatches.append(f"[{lang}] nav title '{title}' != page title '{heading}' ({target})")
+                else:
+                    walk(target)
+
+    walk(nav)
+    for line in mismatches:
+        print(line)
+    return mismatches
 
 
 def serve(site_dir: Path, base_path: str, port: int) -> None:

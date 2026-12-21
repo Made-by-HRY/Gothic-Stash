@@ -1,9 +1,39 @@
 # Data for the macros on archolos/custom_config.md and its translations.
+# Every text has an `en` entry and one per translated language, missing languages fall back to English.
+# Entries are in the order they appear on the page, so a translation can go top to bottom.
 #
-# [labels.<row>]  Label of a settings_table() row per language. Missing languages fall back to English.
+# [labels.<row>]  Label of a settings_table() row per language.
 #                 <row> is the setting ID from assets/javascripts/archolos_custom_config/settings.js
 #                 (or "<setting>:<control>" when the page picks a specific control).
+# [notes.<row>]   Optional annotation (tooltip) of a settings_table() row per language, Markdown allowed.
+#                 icon: shown in the row before the annotation marker (all languages).
+# [details.<id>]  settings_details(<id>, ...): settings table in a collapsible block, shown while `setting` is ticked.
+# [plugins.<id>]  plugin_fields_table(<id>), see below.
 # [[scripts]]     Script tags from custom_config_scripts(), in order. Every key is an HTML attribute.
+
+# Display settings
+
+[labels."resolution:text"]
+en = "Game resolution"
+pl = "Rozdzielczość gry"
+
+[labels."resolution:select"]
+en = "Common resolutions"
+pl = "Popularne rozdzielczości"
+
+[labels.startupWindowed]
+en = "Start the game in a window"
+pl = "Uruchom grę w oknie"
+
+[labels."screenResolution:text"]
+en = "Screen resolution"
+pl = "Rozdzielczość ekranu"
+
+[labels."screenResolution:select"]
+en = "Common screen resolutions"
+pl = "Popularne rozdzielczości ekranu"
+
+# Mouse settings
 
 [labels.mouseSensitivity]
 en = "Mouse sensitivity"
@@ -17,9 +47,7 @@ pl = "Pozioma skala obrotu"
 en = "Mouse smoothing"
 pl = "Wygładzanie myszy"
 
-[labels.fpsLimit]
-en = "FPS limit"
-pl = "Limit FPS"
+# Interface and gameplay
 
 [labels.invCatG1Mode]
 en = "Inventory categories from G1"
@@ -45,37 +73,23 @@ pl = "Animacja wymiotów NPC"
 en = "Food bonus info"
 pl = "Informacja o bonusie potrawki"
 
-[labels."resolution:text"]
-en = "Game resolution"
-pl = "Rozdzielczość gry"
-
-[labels."resolution:select"]
-en = "Common resolutions"
-pl = "Popularne rozdzielczości"
-
-[labels."screenResolution:text"]
-en = "Screen resolution"
-pl = "Rozdzielczość ekranu"
-
-[labels."screenResolution:select"]
-en = "Common screen resolutions"
-pl = "Popularne rozdzielczości ekranu"
-
-[labels.startupWindowed]
-en = "Start the game in a window"
-pl = "Uruchom grę w oknie"
-
 [labels.itemHighlight]
 en = "Item highlight swell"
 pl = "Pulsowanie podświetlonych przedmiotów"
 
+# Miscellaneous settings
+
+[labels.fpsLimit]
+en = "FPS limit"
+pl = "Limit FPS"
+
 [labels.invMaxColumns]
-en = "Maximal number of inventory columns"
-pl = "Maksymalna ilość kolumn w ekwipunku"
+en = "Maximum number of inventory columns"
+pl = "Maksymalna liczba kolumn w ekwipunku"
 
 [labels.showWeaponTrails]
-en = "Show white weapons trails"
-pl = "Pokaż białe smugi / połysk broni"
+en = "Show white weapon trails"
+pl = "Pokaż białe smugi broni"
 
 [labels.hideFocus]
 en = "Hide focus of empty mobs"
@@ -84,6 +98,8 @@ pl = "Wyłącz podświetlenie pustych mobów"
 [labels.hideTakeAnimation]
 en = "Hide item pickup animation"
 pl = "Wyłącz animację podnoszenia przedmiotów"
+
+# Union plugins (product names, kept per language so the coverage report counts them as done)
 
 [labels.pluginZUtilities]
 en = "zUtilities"
@@ -101,9 +117,19 @@ pl = "MarvinHelper"
 en = "zGamepad"
 pl = "zGamepad"
 
+# Tooltips
 
-# [notes.<row>]   Optional annotation (tooltip) of a settings_table() row per language, Markdown allowed.
-#                 icon: shown in the row before the annotation marker (all languages).
+[notes."resolution:text"]
+en = "Type it, e.g. `1920x1080`, or pick one from the list below. Only the last change counts."
+pl = "Wpisz ją, np. `1920x1080`, albo wybierz z listy poniżej. Liczy się tylko ostatnia zmiana."
+
+[notes.startupWindowed]
+en = "Recommended: the game is less likely to crash when you switch to another program with Alt+Tab."
+pl = "Zalecane: gra rzadziej się wysypuje, gdy przełączasz się do innego programu za pomocą Alt+Tab."
+
+[notes."screenResolution:text"]
+en = "Must be bigger than the game resolution (shown as a hint while empty), otherwise the window isn't centered. Type it, e.g. `2560x1440`, or pick one from the list below, only the last change counts. `WindowPosX` and `WindowPosY` in the `SystemPack.ini` are calculated from it and the game resolution. Leave it empty to not center the window."
+pl = "Musi być większa niż rozdzielczość gry (podpowiedź, gdy pole jest puste), inaczej okno nie zostanie wyśrodkowane. Wpisz ją, np. `2560x1440`, albo wybierz z listy poniżej, liczy się tylko ostatnia zmiana. Na jej podstawie i rozdzielczości gry zostaną obliczone wartości `WindowPosX` i `WindowPosY` w pliku `SystemPack.ini`. Zostaw puste, żeby nie wyśrodkowywać okna."
 
 [notes.invCatG1Mode]
 en = "Splits the inventory into categories like in Gothic 1 (weapons, food, potions, ...). Press SHIFT + a direction key to switch the category."
@@ -123,29 +149,11 @@ pl = "Wyświetla punkty trafień przywołanej istoty."
 
 [notes.showEnableVomit]
 en = "Plays the retching animation of NPCs."
-pl = "Animacja odruchów wymiotnych u NPC."
+pl = "Odtwarza animację odruchów wymiotnych u NPC."
 
 [notes.showFoodBonus]
 en = "Shows in a stew's name whether you've already tasted it."
-pl = "Informacja w nazwie potrawki, czy została spróbowana."
-
-[notes."resolution:text"]
-en = "Type it, e.g. `1920x1080`, or pick one from the list below. Only the last change counts."
-pl = "Wpisz ją, np. `1920x1080`, albo wybierz z listy poniżej. Liczy się tylko ostatnia zmiana."
-
-[notes."screenResolution:text"]
-en = "Must be bigger than the game resolution (shown as a hint while empty), otherwise the window isn't centered. Type it, e.g. `2560x1440`, or pick one from the list below, only the last change counts. `WindowPosX` and `WindowPosY` in the `SystemPack.ini` are calculated from it and the game resolution. Leave it empty to not center the window."
-pl = "Musi być większa niż rozdzielczość gry (podpowiedź, gdy pole jest puste), inaczej okno nie zostanie wyśrodkowane. Wpisz ją, np. `2560x1440`, albo wybierz z listy poniżej, liczy się tylko ostatnia zmiana. Na jej podstawie i rozdzielczości gry zostaną obliczone wartości `WindowPosX` i `WindowPosY` w pliku `SystemPack.ini`. Zostaw puste, żeby nie wyśrodkowywać okna."
-
-# [details.<id>]  settings_details(<id>, ...): settings table in a collapsible block, shown while `setting` is ticked.
-
-[details.centerWindow]
-setting = "startupWindowed"
-title = { en = "Center the window", pl = "Wyśrodkuj okno" }
-
-[notes.startupWindowed]
-en = "Recommended: the game is less likely to crash when you switch to another program with Alt+Tab."
-pl = "Zalecane: gra rzadziej się wysypuje, gdy przełączasz się do innego programu za pomocą Alt+Tab."
+pl = "Pokazuje w nazwie potrawki, czy została już spróbowana."
 
 [notes.itemHighlight]
 en = "Items in focus pulse (swell) to stand out."
@@ -160,6 +168,12 @@ pl = "⚠️ Bardzo wysoki limit lub jego brak może psuć animacje i łapanie s
 icon = "⚠️"
 en = "⚠️ More inventory columns can degrade performance, especially in big inventories like traders' or chests. Increase it gradually and lower it again if opening the inventory gets slow."
 pl = "⚠️ Więcej kolumn w ekwipunku może pogorszyć wydajność, szczególnie przy dużych ekwipunkach, np. handlarzy lub skrzyń. Zwiększaj ją stopniowo i zmniejsz z powrotem, jeśli otwieranie ekwipunku zacznie zwalniać."
+
+# Collapsible settings tables
+
+[details.centerWindow]
+setting = "startupWindowed"
+title = { en = "Center the window", pl = "Wyśrodkuj okno" }
 
 # [plugins.<id>]  plugin_fields_table(<id>), <id> is a key of PLUGINS in archolos_custom_config/sources.js.
 #   template      section template in docs/assets/sources/archolos_plugins/, lists the fields and defaults
@@ -184,15 +198,15 @@ setting = "pluginQuickLoot"
 title = { en = "QuickLoot settings", pl = "Ustawienia QuickLoot" }
 
 [plugins.quickLoot.fields]
-LootItems = { control = "checkbox", en = "Quick loot items lying in the world" }
-LootNpcs = { control = "checkbox", en = "Quick loot bodies" }
-LootContainers = { control = "checkbox", en = "Quick loot chests and other containers" }
-LootInDanger = { control = "checkbox", en = "Allow quick looting while enemies are near" }
+LootItems = { control = "checkbox", en = "Quick loot items lying in the world", pl = "Szybkie podnoszenie przedmiotów leżących w świecie" }
+LootNpcs = { control = "checkbox", en = "Quick loot bodies", pl = "Szybkie przeszukiwanie ciał" }
+LootContainers = { control = "checkbox", en = "Quick loot chests and other containers", pl = "Szybkie przeszukiwanie skrzyń i innych pojemników" }
+LootInDanger = { control = "checkbox", en = "Allow quick looting while enemies are near", pl = "Szybkie podnoszenie także w pobliżu wrogów" }
 LootNpcSafe = { control = "checkbox" }
-Key = { en = "Keys for quick looting, separated by `,`" }
-AnimatedText = { control = "checkbox", en = "Animate the text of looted items" }
-ForceAmountInfo = { control = "checkbox", en = "Always show the amount of looted items" }
-TextColorARGB = { en = "Color of the loot text, format A|R|G|B" }
+Key = { en = "Keys for quick looting, separated by `,`", pl = "Klawisze szybkiego podnoszenia, oddzielone `,`" }
+AnimatedText = { control = "checkbox", en = "Animate the text of looted items", pl = "Animowany tekst podniesionych przedmiotów" }
+ForceAmountInfo = { control = "checkbox", en = "Always show the amount of looted items", pl = "Zawsze pokazuj liczbę podniesionych przedmiotów" }
+TextColorARGB = { en = "Color of the loot text, format A|R|G|B", pl = "Kolor tekstu podniesionych przedmiotów, format A|R|G|B" }
 
 [plugins.marvinHelper]
 template = "marvinhelper.ini"
@@ -200,19 +214,19 @@ setting = "pluginMarvinHelper"
 title = { en = "MarvinHelper settings", pl = "Ustawienia MarvinHelper" }
 
 [plugins.marvinHelper.fields]
-ConsoleKeepHistoryCase = { control = "checkbox", en = "Keep the letter case of commands in the console history" }
-ExecuteStartupScript = { control = "checkbox", en = "Run the startup script when the game starts" }
-ActivateMarvinMode = { control = "checkbox", en = "Activate the Marvin (debug) mode when the game starts" }
-ConsoleFreezePlayer = { control = "checkbox", en = "Freeze the player while the console is open" }
-ConsoleShowHints = { control = "checkbox", en = "Show command hints in the console" }
+ConsoleKeepHistoryCase = { control = "checkbox", en = "Keep the letter case of commands in the console history", pl = "Zachowuj wielkość liter poleceń w historii konsoli" }
+ExecuteStartupScript = { control = "checkbox", en = "Run the startup script when the game starts", pl = "Uruchamiaj skrypt startowy przy starcie gry" }
+ActivateMarvinMode = { control = "checkbox", en = "Activate the Marvin (debug) mode when the game starts", pl = "Włączaj tryb Marvin (debugowania) przy starcie gry" }
+ConsoleFreezePlayer = { control = "checkbox", en = "Freeze the player while the console is open", pl = "Zatrzymuj postać, gdy konsola jest otwarta" }
+ConsoleShowHints = { control = "checkbox", en = "Show command hints in the console", pl = "Pokazuj podpowiedzi poleceń w konsoli" }
 ConsoleEditItemAmount = { control = "checkbox" }
 ActivateParserExtenderExternals = { control = "checkbox" }
-KeySelectionPrev = { en = "Keys selecting the previous hint, separated by `,`" }
-KeySelectionNext = { en = "Keys selecting the next hint, separated by `,`" }
-KeySelectionInsert = { en = "Keys inserting the selected hint, separated by `,`" }
-KeyConsoleToggle = { en = "Keys opening the console, separated by `,`, `+` combines keys" }
-KeyConsoleDeleteWord = { en = "Keys deleting the last word, separated by `,`, `+` combines keys" }
-ChangeSelectionThrottleMs = { en = "Delay in milliseconds between hint selection changes while a key is held" }
+KeySelectionPrev = { en = "Keys selecting the previous hint, separated by `,`", pl = "Klawisze wybierające poprzednią podpowiedź, oddzielone `,`" }
+KeySelectionNext = { en = "Keys selecting the next hint, separated by `,`", pl = "Klawisze wybierające następną podpowiedź, oddzielone `,`" }
+KeySelectionInsert = { en = "Keys inserting the selected hint, separated by `,`", pl = "Klawisze wstawiające wybraną podpowiedź, oddzielone `,`" }
+KeyConsoleToggle = { en = "Keys opening the console, separated by `,`, `+` combines keys", pl = "Klawisze otwierające konsolę, oddzielone `,`, `+` łączy klawisze" }
+KeyConsoleDeleteWord = { en = "Keys deleting the last word, separated by `,`, `+` combines keys", pl = "Klawisze usuwające ostatnie słowo, oddzielone `,`, `+` łączy klawisze" }
+ChangeSelectionThrottleMs = { en = "Delay in milliseconds between hint selection changes while a key is held", pl = "Opóźnienie w milisekundach między zmianami wybranej podpowiedzi, gdy klawisz jest przytrzymany" }
 
 [plugins.zGamepad]
 template = "zgamepad.ini"

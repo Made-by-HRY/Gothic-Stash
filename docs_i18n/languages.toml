@@ -12,8 +12,8 @@ name = "English"
 name = "Polski"
 
 [languages.pl.nav]
-"Home" = "Strona Główna"
-"Custom Config" = "Konfiguracja Niestandardowa"
+"Home" = "Strona główna"
+"Custom Config" = "Niestandardowa konfiguracja"
 "Technical FAQ" = "Techniczne FAQ"
 
 [languages.de]
