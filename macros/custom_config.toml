@@ -16,164 +16,200 @@
 [labels."resolution:text"]
 en = "Game resolution"
 pl = "Rozdzielczość gry"
+de = "Spielauflösung"
 
 [labels."resolution:select"]
 en = "Common resolutions"
 pl = "Popularne rozdzielczości"
+de = "Gängige Auflösungen"
 
 [labels.startupWindowed]
 en = "Start the game in a window"
 pl = "Uruchom grę w oknie"
+de = "Spiel im Fenster starten"
 
 [labels."screenResolution:text"]
 en = "Screen resolution"
 pl = "Rozdzielczość ekranu"
+de = "Bildschirmauflösung"
 
 [labels."screenResolution:select"]
 en = "Common screen resolutions"
 pl = "Popularne rozdzielczości ekranu"
+de = "Gängige Bildschirmauflösungen"
 
 # Mouse settings
 
 [labels.mouseSensitivity]
 en = "Mouse sensitivity"
 pl = "Czułość myszy"
+de = "Mausempfindlichkeit"
 
 [labels.mouseRotationScale]
 en = "Horizontal rotation scale"
 pl = "Pozioma skala obrotu"
+de = "Horizontale Drehskalierung"
 
 [labels.mouseSmoothing]
 en = "Mouse smoothing"
 pl = "Wygładzanie myszy"
+de = "Mausglättung"
 
 # Interface and gameplay
 
 [labels.invCatG1Mode]
 en = "Inventory categories from G1"
 pl = "Ekwipunek z G1"
+de = "Inventarkategorien aus G1"
 
 [labels.playVideos]
 en = "Play videos"
 pl = "Odtwarzaj filmy"
+de = "Videos abspielen"
 
 [labels.showUnreadDocsIndicator]
 en = "Unread documents indicator"
 pl = "Wskaźnik nieprzeczytanych dokumentów"
+de = "Hinweis auf ungelesene Dokumente"
 
 [labels.showSummonUI]
 en = "Summoned creature interface"
 pl = "Interfejs przywołańca"
+de = "Anzeige für beschworene Kreaturen"
 
 [labels.showEnableVomit]
 en = "NPC vomiting animation"
 pl = "Animacja wymiotów NPC"
+de = "Würganimation von NPCs"
 
 [labels.showFoodBonus]
 en = "Food bonus info"
 pl = "Informacja o bonusie potrawki"
+de = "Info zum Essensbonus"
 
 [labels.itemHighlight]
 en = "Item highlight swell"
 pl = "Pulsowanie podświetlonych przedmiotów"
+de = "Pulsieren hervorgehobener Gegenstände"
 
 # Miscellaneous settings
 
 [labels.fpsLimit]
 en = "FPS limit"
 pl = "Limit FPS"
+de = "FPS-Limit"
 
 [labels.invMaxColumns]
 en = "Maximum number of inventory columns"
 pl = "Maksymalna liczba kolumn w ekwipunku"
+de = "Maximale Anzahl an Inventarspalten"
 
 [labels.showWeaponTrails]
 en = "Show white weapon trails"
 pl = "Pokaż białe smugi broni"
+de = "Weiße Waffenspuren anzeigen"
 
 [labels.hideFocus]
 en = "Hide focus of empty mobs"
 pl = "Wyłącz podświetlenie pustych mobów"
+de = "Fokus leerer Mobs ausblenden"
 
 [labels.hideTakeAnimation]
 en = "Hide item pickup animation"
 pl = "Wyłącz animację podnoszenia przedmiotów"
+de = "Aufhebeanimation ausblenden"
 
 # Union plugins (product names, kept per language so the coverage report counts them as done)
 
 [labels.pluginZUtilities]
 en = "zUtilities"
 pl = "zUtilities"
+de = "zUtilities"
 
 [labels.pluginQuickLoot]
 en = "QuickLoot"
 pl = "QuickLoot"
+de = "QuickLoot"
 
 [labels.pluginMarvinHelper]
 en = "MarvinHelper"
 pl = "MarvinHelper"
+de = "MarvinHelper"
 
 [labels.pluginZGamepad]
 en = "zGamepad"
 pl = "zGamepad"
+de = "zGamepad"
 
 # Tooltips
 
 [notes."resolution:text"]
 en = "Type it, e.g. `1920x1080`, or pick one from the list below. Only the last change counts."
 pl = "Wpisz ją, np. `1920x1080`, albo wybierz z listy poniżej. Liczy się tylko ostatnia zmiana."
+de = "Gib sie ein, z. B. `1920x1080`, oder wähle eine aus der Liste unten. Nur die letzte Änderung zählt."
 
 [notes.startupWindowed]
 en = "Recommended: the game is less likely to crash when you switch to another program with Alt+Tab."
 pl = "Zalecane: gra rzadziej się wysypuje, gdy przełączasz się do innego programu za pomocą Alt+Tab."
+de = "Empfohlen: Das Spiel stürzt seltener ab, wenn du mit Alt+Tab zu einem anderen Programm wechselst."
 
 [notes."screenResolution:text"]
 en = "Must be bigger than the game resolution (shown as a hint while empty), otherwise the window isn't centered. Type it, e.g. `2560x1440`, or pick one from the list below, only the last change counts. `WindowPosX` and `WindowPosY` in the `SystemPack.ini` are calculated from it and the game resolution. Leave it empty to not center the window."
 pl = "Musi być większa niż rozdzielczość gry (podpowiedź, gdy pole jest puste), inaczej okno nie zostanie wyśrodkowane. Wpisz ją, np. `2560x1440`, albo wybierz z listy poniżej, liczy się tylko ostatnia zmiana. Na jej podstawie i rozdzielczości gry zostaną obliczone wartości `WindowPosX` i `WindowPosY` w pliku `SystemPack.ini`. Zostaw puste, żeby nie wyśrodkowywać okna."
+de = "Muss größer als die Spielauflösung sein (wird als Hinweis angezeigt, solange das Feld leer ist), sonst wird das Fenster nicht zentriert. Gib sie ein, z. B. `2560x1440`, oder wähle eine aus der Liste unten, nur die letzte Änderung zählt. Daraus und aus der Spielauflösung werden `WindowPosX` und `WindowPosY` in der `SystemPack.ini` berechnet. Lass das Feld leer, um das Fenster nicht zu zentrieren."
 
 [notes.invCatG1Mode]
 en = "Splits the inventory into categories like in Gothic 1 (weapons, food, potions, ...). Press SHIFT + a direction key to switch the category."
 pl = "Dzieli ekwipunek na kategorie jak w Gothic 1 (bronie, jedzenie, mikstury, ...). Naciśnij SHIFT + klawisz kierunku, aby zmienić kategorię."
+de = "Teilt das Inventar wie in Gothic 1 in Kategorien auf (Waffen, Essen, Tränke, ...). Drücke SHIFT + eine Richtungstaste, um die Kategorie zu wechseln."
 
 [notes.playVideos]
 en = "Plays the videos, like the intro after starting a new game."
 pl = "Odtwarza filmy, np. intro po rozpoczęciu nowej gry."
+de = "Spielt die Videos ab, z. B. das Intro nach dem Start eines neuen Spiels."
 
 [notes.showUnreadDocsIndicator]
 en = "Shows an icon next to unread documents."
 pl = "Wyświetla ikonę przy nieprzeczytanych dokumentach."
+de = "Zeigt ein Symbol neben ungelesenen Dokumenten an."
 
 [notes.showSummonUI]
 en = "Shows the hit points of your summoned creature."
 pl = "Wyświetla punkty trafień przywołanej istoty."
+de = "Zeigt die Lebenspunkte deiner beschworenen Kreatur an."
 
 [notes.showEnableVomit]
 en = "Plays the retching animation of NPCs."
 pl = "Odtwarza animację odruchów wymiotnych u NPC."
+de = "Spielt die Würganimation von NPCs ab."
 
 [notes.showFoodBonus]
 en = "Shows in a stew's name whether you've already tasted it."
 pl = "Pokazuje w nazwie potrawki, czy została już spróbowana."
+de = "Zeigt im Namen eines Eintopfs an, ob du ihn schon probiert hast."
 
 [notes.itemHighlight]
 en = "Items in focus pulse (swell) to stand out."
 pl = "Przedmioty w zasięgu wzroku pulsują (powiększają się), żeby były lepiej widoczne."
+de = "Gegenstände im Fokus pulsieren (schwellen an), damit sie besser auffallen."
 
 [notes.fpsLimit]
 icon = "⚠️"
 en = "⚠️ A very high limit, or none at all, can break animations and the logic of catching ledges when jumping. Raise it gradually and lower it again if you notice such problems. `0` means no limit. The same value is written to `Gothic.ini` (`zMaxFPS`), `SystemPack.ini` (`FPS_Limit`) and the GD3D11 `UserSettings.ini` (`FpsLimit`)."
 pl = "⚠️ Bardzo wysoki limit lub jego brak może psuć animacje i łapanie się krawędzi podczas skoku. Zwiększaj go stopniowo i zmniejsz z powrotem, jeśli zauważysz takie problemy. `0` oznacza brak limitu. Ta sama wartość jest zapisywana w `Gothic.ini` (`zMaxFPS`), `SystemPack.ini` (`FPS_Limit`) i w `UserSettings.ini` GD3D11 (`FpsLimit`)."
+de = "⚠️ Ein sehr hohes Limit oder gar keins kann Animationen und das Festhalten an Kanten beim Springen stören. Erhöhe es schrittweise und senke es wieder, wenn dir solche Probleme auffallen. `0` bedeutet kein Limit. Derselbe Wert wird in die `Gothic.ini` (`zMaxFPS`), die `SystemPack.ini` (`FPS_Limit`) und die `UserSettings.ini` von GD3D11 (`FpsLimit`) geschrieben."
 
 [notes.invMaxColumns]
 icon = "⚠️"
 en = "⚠️ More inventory columns can degrade performance, especially in big inventories like traders' or chests. Increase it gradually and lower it again if opening the inventory gets slow."
 pl = "⚠️ Więcej kolumn w ekwipunku może pogorszyć wydajność, szczególnie przy dużych ekwipunkach, np. handlarzy lub skrzyń. Zwiększaj ją stopniowo i zmniejsz z powrotem, jeśli otwieranie ekwipunku zacznie zwalniać."
+de = "⚠️ Mehr Inventarspalten können die Leistung verschlechtern, besonders bei großen Inventaren wie denen von Händlern oder Truhen. Erhöhe den Wert schrittweise und senke ihn wieder, wenn das Öffnen des Inventars langsam wird."
 
 # Collapsible settings tables
 
 [details.centerWindow]
 setting = "startupWindowed"
-title = { en = "Center the window", pl = "Wyśrodkuj okno" }
+title = { en = "Center the window", pl = "Wyśrodkuj okno", de = "Fenster zentrieren" }
 
 # [plugins.<id>]  plugin_fields_table(<id>), <id> is a key of PLUGINS in archolos_custom_config/sources.js.
 #   template      section template in docs/assets/sources/archolos_plugins/, lists the fields and defaults
@@ -186,59 +222,127 @@ title = { en = "Center the window", pl = "Wyśrodkuj okno" }
 #                 Without it the control and description come from the template's `; ...` comments.
 #                 QuickLoot and MarvinHelper write no comments, their descriptions here are inferred
 #                 from the key names, unclear keys have none.
+#                 zUtilities fields only have translations (no `en`): English is the template comment, so a
+#                 changed comment in a plugin update needs its translations updated by hand.
+#                 Languages without one show the English comment.
+#                 Dropdowns keep the plugin's English option names, so a translated description of a dropdown
+#                 explains each option with the English name as reference: "0 – aus (Disabled), 1 – ..."
+#                 (the build fails when a name is missing, names like "Alter Damage" can be used as they are).
 
 [plugins.zUtilities]
 template = "zutilities.ini"
 setting = "pluginZUtilities"
-title = { en = "zUtilities settings", pl = "Ustawienia zUtilities" }
+title = { en = "zUtilities settings", pl = "Ustawienia zUtilities", de = "zUtilities-Einstellungen" }
+
+[plugins.zUtilities.fields]
+# Translations only: English shows the template's comments
+TrampleMeatbugs = { pl = "Zabijanie chrząszczy przez nadepnięcie na nie.", de = "Fleischwanzen durch Drauftreten töten." }
+CenterInvItems = { pl = "Wyświetla przedmioty z ekwipunku na środku ekranu zamiast w polu opisu.", de = "Zeigt Inventargegenstände in der Bildschirmmitte statt im Beschreibungsfeld an." }
+RememberLockCombination = { pl = "Alternatywny sposób otwierania zamków: odkryta kombinacja nie resetuje się po nieudanej próbie.", de = "Alternative Art, Schlösser zu öffnen: Die entdeckte Kombination wird nach einem Fehlversuch nicht zurückgesetzt." }
+ActivateUsedMunition = { pl = "Podświetla w ekwipunku amunicję używaną przez aktualną broń dystansową.", de = "Hebt die aktuell verwendete Munition der Fernkampfwaffe im Inventar hervor." }
+AlternativeDialogueBoxes = { pl = "Alternatywny styl okien dialogowych.", de = "Alternativer Stil der Dialogfenster." }
+SelectedDialogueColor = { pl = "Kolor wybranej linii w dialogach. Format 'R|G|B' lub 'R|G|B|A'. Zostaw puste, żeby użyć domyślnego koloru.", de = "Farbe der ausgewählten Zeile in Dialogen. Format 'R|G|B' oder 'R|G|B|A'. Leer lassen für die Standardfarbe." }
+LogBookColoring = { pl = "Koloruje nowe i nieprzeczytane tematy w dzienniku.", de = "Färbt neue und ungelesene Themen im Tagebuch ein." }
+LogBookSortTopics = { pl = "Przenosi tematy dziennika na górę, gdy pojawi się nowy wpis.", de = "Verschiebt Tagebuchthemen nach oben, wenn ein neuer Eintrag hinzukommt." }
+ShowSystemTime = { pl = "Wyświetlanie czasu systemowego na ekranie (format 24-godzinny). 0 – wyłączone (Disabled), 1 – godzina:minuta (Hour:Minute format), 2 – godzina:minuta:sekunda (Hour:Minute:Second format).", de = "Anzeige der Systemzeit auf dem Bildschirm (24-Stunden-Format). 0 – aus (Disabled), 1 – Stunde:Minute (Hour:Minute format), 2 – Stunde:Minute:Sekunde (Hour:Minute:Second format)." }
+ShowGameTime = { pl = "Wyświetlanie czasu gry na ekranie.", de = "Anzeige der Spielzeit auf dem Bildschirm." }
+ShowMunitionAmount = { pl = "Wyświetlanie na ekranie ilości aktualnie używanej amunicji.", de = "Anzeige der Menge der aktuell verwendeten Munition auf dem Bildschirm." }
+ShowPickpocketIcon = { pl = "Ikona monety obok imienia wybranej postaci, gdy można ją okraść.", de = "Münzsymbol neben dem Namen des anvisierten NPCs, wenn er bestohlen werden kann." }
+ShowHumanNpcXpRewardIcon = { pl = "Ikona pięści obok imienia wybranej postaci, gdy pokonanie jej daje doświadczenie.", de = "Faustsymbol neben dem Namen des anvisierten NPCs, wenn ein Sieg über ihn Erfahrung bringt." }
+UseTimeMultiplier = { pl = "Mnożnik prędkości upływu czasu.", de = "Multiplikator für die Spielgeschwindigkeit." }
+KeyTimeMultiplier = { pl = "Klawisz przełączania prędkości upływu czasu.", de = "Taste zum Durchschalten der Spielgeschwindigkeit." }
+TimeMultipliers = { pl = "Określa mnożniki prędkości upływu czasu.", de = "Legt die Multiplikatoren der Spielgeschwindigkeit fest." }
+SaveReminder = { pl = "Czas w minutach, po którym na ekranie pojawia się przypomnienie o zapisaniu gry. -1 je wyłącza.", de = "Zeit in Minuten, nach der die Erinnerung zum Speichern auf dem Bildschirm erscheint. -1 schaltet sie ab." }
+ShowTargetProtectionNoFight = { pl = "Tryb wyświetlania ochrony celu poza trybem walki. 0 – wyłączone (Disabled), 1 – tylko dla aktualnej broni (CurrentWeapon), 2 – wszystkie (All).", de = "Modus der Anzeige des Schutzes des Ziels außerhalb des Kampfmodus. 0 – aus (Disabled), 1 – nur für die aktuelle Waffe (CurrentWeapon), 2 – alle (All)." }
+ShowTargetProtectionInFight = { pl = "Tryb wyświetlania ochrony celu w trybie walki. 0 – wyłączone (Disabled), 1 – tylko dla aktualnej broni (CurrentWeapon), 2 – wszystkie (All).", de = "Modus der Anzeige des Schutzes des Ziels im Kampfmodus. 0 – aus (Disabled), 1 – nur für die aktuelle Waffe (CurrentWeapon), 2 – alle (All)." }
+TargetProtectionIconStyle = { pl = "Styl ikon ochrony. 0 – jak wyświetlane obrażenia (DamagePopup), 1 – tarcze (Shields).", de = "Stil der Schutzsymbole. 0 – wie die Schadensanzeige (DamagePopup), 1 – Schilde (Shields)." }
+TargetProtectionIconPosition = { pl = "Położenie ikon ochrony. 0 – u góry (Top), 1 – po prawej (Right).", de = "Position der Schutzsymbole. 0 – oben (Top), 1 – rechts (Right)." }
+HideTargetProtectionZeroValues = { pl = "Ukrywa ikony ochrony o wartości zero. 0 – wyłączone (Disabled), 1 – włączone (Enabled).", de = "Blendet Schutzsymbole mit dem Wert null aus. 0 – aus (Disabled), 1 – an (Enabled)." }
+HideTargetProtectionFallDamage = { pl = "Ukrywa ikonę ochrony przed obrażeniami od upadku. 0 – wyłączone (Disabled), 1 – włączone (Enabled).", de = "Blendet das Schutzsymbol für Fallschaden aus. 0 – aus (Disabled), 1 – an (Enabled)." }
+HideTargetProtectionFlyDamage = { pl = "Ukrywa ikonę ochrony przed obrażeniami od odrzutu. 0 – wyłączone (Disabled), 1 – włączone (Enabled).", de = "Blendet das Schutzsymbol für Flugschaden aus. 0 – aus (Disabled), 1 – an (Enabled)." }
+HideTargetProtectionFireDamage = { pl = "Ukrywa ikonę ochrony przed obrażeniami od ognia. 0 – wyłączone (Disabled), 1 – włączone (Enabled).", de = "Blendet das Schutzsymbol für Feuerschaden aus. 0 – aus (Disabled), 1 – an (Enabled)." }
+DistanceWeaponDamageType = { pl = "Zastępczy rodzaj obrażeń (maska bitowa) dla broni dystansowej bez danych o obrażeniach, 0 oznacza Point. Dodaj flagi: Barrier=1, Blunt=2, Edge=4, Fire=8, Fly=16, Magic=32, Point=64, Fall=128. Faktyczne trafienia mogą nadpisać tę wartość dla aktualnej broni i amunicji.", de = "Ersatz-Schadensart (Bitmaske) für Fernkampfwaffen ohne Schadensdaten, 0 bedeutet Point. Flags addieren: Barrier=1, Blunt=2, Edge=4, Fire=8, Fly=16, Magic=32, Point=64, Fall=128. Tatsächliche Treffer können diesen Ersatzwert für die aktuelle Waffe und Munition überschreiben." }
+RecoveryVisualization = { pl = "Pokazuje, ile leczenia daje wskazany przedmiot w ekwipunku.", de = "Zeigt an, wie viel Heilung der markierte Gegenstand im Inventar bringt." }
+StatusBarValueMode = { pl = "Tryb wyświetlania wartości na paskach stanu. 0 – wyłączone (Disabled), 1 – nad paskiem (Above), 2 – wskazując na środek (PointToCenter), 3 – wewnątrz paska (Inside).", de = "Anzeigemodus der Werte in den Statusleisten. 0 – aus (Disabled), 1 – über der Leiste (Above), 2 – zur Mitte zeigend (PointToCenter), 3 – in der Leiste (Inside)." }
+ShowEnemyBarAboveHim = { pl = "Wyświetla pasek życia przeciwnika nad jego głową.", de = "Zeigt die Lebensleiste des Gegners über seinem Kopf an." }
+StatusBarNames = { pl = "Podpisy pasków stanu w formacie 'Życie|Mana|Wytrzymałość', zostaw puste, żeby nie było podpisów.", de = "Beschriftung der Statusleisten im Format 'Leben|Mana|Ausdauer', leer lassen für keine Beschriftung." }
+HealthBarPos = { pl = "Położenie paska życia w formacie 'x1|y1|x2|y2'. Domyślnie dla skali 1: '43|7873|1122|8085', dla skali 0: '43|7964|811|8116'. Zostaw puste, żeby użyć domyślnego położenia.", de = "Position der Lebensleiste im Format 'x1|y1|x2|y2'. Standard bei Skalierung 1: '43|7873|1122|8085', bei Skalierung 0: '43|7964|811|8116'. Leer lassen für die Standardposition." }
+ManaBarPos = { pl = "Położenie paska many w formacie 'x1|y1|x2|y2'. Domyślnie dla skali 1: '7053|7873|8132|8085', dla skali 0: '7381|7964|8149|8116'. Zostaw puste, żeby użyć domyślnego położenia.", de = "Position der Manaleiste im Format 'x1|y1|x2|y2'. Standard bei Skalierung 1: '7053|7873|8132|8085', bei Skalierung 0: '7381|7964|8149|8116'. Leer lassen für die Standardposition." }
+SwimBarPos = { pl = "Położenie paska oddechu podczas pływania w formacie 'x1|y1|x2|y2'. Domyślnie dla skali 1: '3556|7873|4635|8085', dla skali 0: '3712|7964|4480|8116'. Zostaw puste, żeby użyć domyślnego położenia.", de = "Position der Atemleiste beim Schwimmen im Format 'x1|y1|x2|y2'. Standard bei Skalierung 1: '3556|7873|4635|8085', bei Skalierung 0: '3712|7964|4480|8116'. Leer lassen für die Standardposition." }
+QuickSaveMode = { pl = "Tryb szybkiego zapisu. Szybki zapis klawiszem [F10], szybkie wczytanie klawiszem [F12]. 0 – wyłączony (Disabled), 1 – standardowy (Standard), 2 – alternatywny (Alternative).", de = "Schnellspeicher-Modus. Schnellspeichern mit [F10] und Schnellladen mit [F12]. 0 – aus (Disabled), 1 – Standard, 2 – alternativ (Alternative)." }
+PrintQuickSaveLoadInfo = { pl = "Wyświetla informację, który zapis i slot został szybko zapisany lub wczytany.", de = "Zeigt an, welcher Spielstand und Speicherplatz schnellgespeichert oder -geladen wurde." }
+QuickLoadAfterGameStart = { pl = "Wczytuje ostatni szybki zapis od razu po uruchomieniu gry.", de = "Lädt den letzten Schnellspeicherstand direkt nach dem Spielstart." }
+KeyQuickSave = { pl = "Klawisz szybkiego zapisu.", de = "Taste zum Schnellspeichern." }
+KeyQuickLoad = { pl = "Klawisz szybkiego wczytania.", de = "Taste zum Schnellladen." }
+MinSaveSlot = { pl = "Dolna granica używanych slotów zapisu.", de = "Untere Grenze der verwendeten Speicherplätze." }
+MaxSaveSlot = { pl = "Górna granica używanych slotów zapisu.", de = "Obere Grenze der verwendeten Speicherplätze." }
+SaveName = { pl = "Nazwa szybkich zapisów.", de = "Name der Schnellspeicherstände." }
+ColorNpcs = { pl = "Koloruje wskazane postacie.", de = "Färbt anvisierte NPCs ein." }
+ColorLockables = { pl = "Koloruje wskazane skrzynie, drzwi i inne zamykane obiekty.", de = "Färbt anvisierte Truhen, Türen und andere abschließbare Objekte ein." }
+ColorItems = { pl = "Koloruje wskazane przedmioty.", de = "Färbt anvisierte Gegenstände ein." }
+ColorInter = { pl = "Koloruje interaktywne pulpity z książkami.", de = "Färbt interaktive Buchständer ein." }
+LabelItems = { pl = "Oznacza przedmioty w ekwipunku etykietami.", de = "Beschriftet Gegenstände im Inventar." }
+LabelScale = { pl = "Skala etykiety.", de = "Skalierung der Beschriftung." }
+LabelMissionItems = { pl = "Oznacza przedmioty fabularne, nadpisuje to wcześniejszą etykietę każdego przedmiotu z flagą ITEM_MISSION.", de = "Beschriftet Questgegenstände, das überschreibt die bisherige Beschriftung jedes Gegenstands mit dem Flag ITEM_MISSION." }
+PutLabelBehind = { pl = "Określa, czy etykieta jest rysowana za przedmiotem.", de = "Legt fest, ob die Beschriftung hinter dem Gegenstand gezeichnet wird." }
+DamagePopupMode = { pl = "Tryb wyświetlania obrażeń (DamagePopup). 0 – wyłączony (Disabled), 1 – styl Alter Damage, 2 – styl New World.", de = "Modus der Schadensanzeige (DamagePopup). 0 – aus (Disabled), 1 – Stil von Alter Damage, 2 – Stil von New World." }
+DamagePopupScale = { pl = "Podstawowa skala wyświetlanych obrażeń.", de = "Grundskalierung der Schadensanzeige." }
+DamagePopupShowIcons = { pl = "Ikony przy wyświetlanych obrażeniach.", de = "Symbole in der Schadensanzeige." }
+DamagePopupColorDmgTypes = { pl = "Koloruje wyświetlane obrażenia według rodzaju obrażeń.", de = "Färbt die Schadensanzeige nach Schadensart ein." }
+DamagePopupColorOnlyIcon = { pl = "Koloruje tylko ikonę wyświetlanych obrażeń.", de = "Färbt nur das Symbol der Schadensanzeige ein." }
+RemoveEmptyBodies = { pl = "Usuwa ze świata puste ciała. 0 – wyłączone (turned off), 1 – ciała stopniowo znikają (bodies fade away over time), 2 – ciała są usuwane od razu (bodies are removed immediately).", de = "Entfernt leere Leichen aus der Welt. 0 – aus (turned off), 1 – Leichen verblassen mit der Zeit (bodies fade away over time), 2 – Leichen werden sofort entfernt (bodies are removed immediately)." }
+NoGrass = { pl = "Ukrywa trawę i inne wskazane voby.", de = "Blendet Gras und andere festgelegte Vobs aus." }
+NoGrassDebugShowHidden = { pl = "W trybie debugowania pokazuje nazwy ukrytych vobów.", de = "Zeigt im Debug-Modus die Namen ausgeblendeter Vobs an." }
+NoGrassRemoveVobsWithDynamicCollisions = { pl = "Ukrywa też voby z dynamicznymi kolizjami.", de = "Blendet auch Vobs mit dynamischen Kollisionen aus." }
+NoGrassVisualNames0 = { pl = "Fragmenty nazw modeli, które mają być ukryte w grze, oddzielone `,`. Kolejne nazwy możesz dopisać do istniejącego wpisu albo utworzyć nowy wpis NoGrassVisualNamesX, gdzie X to następny numer. NoGrassVisualNames0, NoGrassVisualNames1 i NoGrassVisualNames2 są z góry ustawione przez plugin.", de = "Namensteile der Visuals, die im Spiel ausgeblendet werden, getrennt durch `,`. Weitere Namen kannst du zu einem bestehenden Eintrag hinzufügen oder einen neuen Eintrag NoGrassVisualNamesX anlegen, wobei X die nächste Nummer ist. NoGrassVisualNames0, NoGrassVisualNames1 und NoGrassVisualNames2 sind vom Plugin vorgegeben." }
 
 [plugins.quickLoot]
 template = "quickloot.ini"
 setting = "pluginQuickLoot"
-title = { en = "QuickLoot settings", pl = "Ustawienia QuickLoot" }
+title = { en = "QuickLoot settings", pl = "Ustawienia QuickLoot", de = "QuickLoot-Einstellungen" }
 
 [plugins.quickLoot.fields]
-LootItems = { control = "checkbox", en = "Quick loot items lying in the world", pl = "Szybkie podnoszenie przedmiotów leżących w świecie" }
-LootNpcs = { control = "checkbox", en = "Quick loot bodies", pl = "Szybkie przeszukiwanie ciał" }
-LootContainers = { control = "checkbox", en = "Quick loot chests and other containers", pl = "Szybkie przeszukiwanie skrzyń i innych pojemników" }
-LootInDanger = { control = "checkbox", en = "Allow quick looting while enemies are near", pl = "Szybkie podnoszenie także w pobliżu wrogów" }
+LootItems = { control = "checkbox", en = "Quick loot items lying in the world", pl = "Szybkie podnoszenie przedmiotów leżących w świecie", de = "Herumliegende Gegenstände schnell aufheben" }
+LootNpcs = { control = "checkbox", en = "Quick loot bodies", pl = "Szybkie przeszukiwanie ciał", de = "Leichen schnell plündern" }
+LootContainers = { control = "checkbox", en = "Quick loot chests and other containers", pl = "Szybkie przeszukiwanie skrzyń i innych pojemników", de = "Truhen und andere Behälter schnell plündern" }
+LootInDanger = { control = "checkbox", en = "Allow quick looting while enemies are near", pl = "Szybkie podnoszenie także w pobliżu wrogów", de = "Schnelles Plündern auch, wenn Gegner in der Nähe sind" }
 LootNpcSafe = { control = "checkbox" }
-Key = { en = "Keys for quick looting, separated by `,`", pl = "Klawisze szybkiego podnoszenia, oddzielone `,`" }
-AnimatedText = { control = "checkbox", en = "Animate the text of looted items", pl = "Animowany tekst podniesionych przedmiotów" }
-ForceAmountInfo = { control = "checkbox", en = "Always show the amount of looted items", pl = "Zawsze pokazuj liczbę podniesionych przedmiotów" }
-TextColorARGB = { en = "Color of the loot text, format A|R|G|B", pl = "Kolor tekstu podniesionych przedmiotów, format A|R|G|B" }
+Key = { en = "Keys for quick looting, separated by `,`", pl = "Klawisze szybkiego podnoszenia, oddzielone `,`", de = "Tasten zum schnellen Plündern, getrennt durch `,`" }
+AnimatedText = { control = "checkbox", en = "Animate the text of looted items", pl = "Animowany tekst podniesionych przedmiotów", de = "Text geplünderter Gegenstände animieren" }
+ForceAmountInfo = { control = "checkbox", en = "Always show the amount of looted items", pl = "Zawsze pokazuj liczbę podniesionych przedmiotów", de = "Anzahl geplünderter Gegenstände immer anzeigen" }
+TextColorARGB = { en = "Color of the loot text, format A|R|G|B", pl = "Kolor tekstu podniesionych przedmiotów, format A|R|G|B", de = "Farbe des Plündertexts, Format A|R|G|B" }
 
 [plugins.marvinHelper]
 template = "marvinhelper.ini"
 setting = "pluginMarvinHelper"
-title = { en = "MarvinHelper settings", pl = "Ustawienia MarvinHelper" }
+title = { en = "MarvinHelper settings", pl = "Ustawienia MarvinHelper", de = "MarvinHelper-Einstellungen" }
 
 [plugins.marvinHelper.fields]
-ConsoleKeepHistoryCase = { control = "checkbox", en = "Keep the letter case of commands in the console history", pl = "Zachowuj wielkość liter poleceń w historii konsoli" }
-ExecuteStartupScript = { control = "checkbox", en = "Run the startup script when the game starts", pl = "Uruchamiaj skrypt startowy przy starcie gry" }
-ActivateMarvinMode = { control = "checkbox", en = "Activate the Marvin (debug) mode when the game starts", pl = "Włączaj tryb Marvin (debugowania) przy starcie gry" }
-ConsoleFreezePlayer = { control = "checkbox", en = "Freeze the player while the console is open", pl = "Zatrzymuj postać, gdy konsola jest otwarta" }
-ConsoleShowHints = { control = "checkbox", en = "Show command hints in the console", pl = "Pokazuj podpowiedzi poleceń w konsoli" }
+ConsoleKeepHistoryCase = { control = "checkbox", en = "Keep the letter case of commands in the console history", pl = "Zachowuj wielkość liter poleceń w historii konsoli", de = "Groß- und Kleinschreibung der Befehle im Konsolenverlauf beibehalten" }
+ExecuteStartupScript = { control = "checkbox", en = "Run the startup script when the game starts", pl = "Uruchamiaj skrypt startowy przy starcie gry", de = "Startskript beim Spielstart ausführen" }
+ActivateMarvinMode = { control = "checkbox", en = "Activate the Marvin (debug) mode when the game starts", pl = "Włączaj tryb Marvin (debugowania) przy starcie gry", de = "Marvin-Modus (Debug) beim Spielstart aktivieren" }
+ConsoleFreezePlayer = { control = "checkbox", en = "Freeze the player while the console is open", pl = "Zatrzymuj postać, gdy konsola jest otwarta", de = "Spielfigur einfrieren, solange die Konsole offen ist" }
+ConsoleShowHints = { control = "checkbox", en = "Show command hints in the console", pl = "Pokazuj podpowiedzi poleceń w konsoli", de = "Befehlsvorschläge in der Konsole anzeigen" }
 ConsoleEditItemAmount = { control = "checkbox" }
 ActivateParserExtenderExternals = { control = "checkbox" }
-KeySelectionPrev = { en = "Keys selecting the previous hint, separated by `,`", pl = "Klawisze wybierające poprzednią podpowiedź, oddzielone `,`" }
-KeySelectionNext = { en = "Keys selecting the next hint, separated by `,`", pl = "Klawisze wybierające następną podpowiedź, oddzielone `,`" }
-KeySelectionInsert = { en = "Keys inserting the selected hint, separated by `,`", pl = "Klawisze wstawiające wybraną podpowiedź, oddzielone `,`" }
-KeyConsoleToggle = { en = "Keys opening the console, separated by `,`, `+` combines keys", pl = "Klawisze otwierające konsolę, oddzielone `,`, `+` łączy klawisze" }
-KeyConsoleDeleteWord = { en = "Keys deleting the last word, separated by `,`, `+` combines keys", pl = "Klawisze usuwające ostatnie słowo, oddzielone `,`, `+` łączy klawisze" }
-ChangeSelectionThrottleMs = { en = "Delay in milliseconds between hint selection changes while a key is held", pl = "Opóźnienie w milisekundach między zmianami wybranej podpowiedzi, gdy klawisz jest przytrzymany" }
+KeySelectionPrev = { en = "Keys selecting the previous hint, separated by `,`", pl = "Klawisze wybierające poprzednią podpowiedź, oddzielone `,`", de = "Tasten für den vorherigen Vorschlag, getrennt durch `,`" }
+KeySelectionNext = { en = "Keys selecting the next hint, separated by `,`", pl = "Klawisze wybierające następną podpowiedź, oddzielone `,`", de = "Tasten für den nächsten Vorschlag, getrennt durch `,`" }
+KeySelectionInsert = { en = "Keys inserting the selected hint, separated by `,`", pl = "Klawisze wstawiające wybraną podpowiedź, oddzielone `,`", de = "Tasten zum Einfügen des gewählten Vorschlags, getrennt durch `,`" }
+KeyConsoleToggle = { en = "Keys opening the console, separated by `,`, `+` combines keys", pl = "Klawisze otwierające konsolę, oddzielone `,`, `+` łączy klawisze", de = "Tasten zum Öffnen der Konsole, getrennt durch `,`, `+` kombiniert Tasten" }
+KeyConsoleDeleteWord = { en = "Keys deleting the last word, separated by `,`, `+` combines keys", pl = "Klawisze usuwające ostatnie słowo, oddzielone `,`, `+` łączy klawisze", de = "Tasten zum Löschen des letzten Worts, getrennt durch `,`, `+` kombiniert Tasten" }
+ChangeSelectionThrottleMs = { en = "Delay in milliseconds between hint selection changes while a key is held", pl = "Opóźnienie w milisekundach między zmianami wybranej podpowiedzi, gdy klawisz jest przytrzymany", de = "Verzögerung in Millisekunden zwischen Wechseln des Vorschlags, solange eine Taste gehalten wird" }
 
 [plugins.zGamepad]
 template = "zgamepad.ini"
 setting = "pluginZGamepad"
-title = { en = "zGamepad settings", pl = "Ustawienia zGamepad" }
+title = { en = "zGamepad settings", pl = "Ustawienia zGamepad", de = "zGamepad-Einstellungen" }
 
 [plugins.zGamepad.fields]
 Version = { hidden = true }
 # Enabled by default: selecting zGamepad already is the opt-in
-Enabled = { control = "checkbox", default = "1", en = "Enables the gamepad support", pl = "Włącza obsługę pada" }
-Vibration = { control = "checkbox", en = "Enables the gamepad vibration", pl = "Włącza wibracje pada" }
-HintsIconScale = { en = "Scale of the button hint icons", pl = "Skala ikon podpowiedzi przycisków" }
+Enabled = { control = "checkbox", default = "1", en = "Enables the gamepad support", pl = "Włącza obsługę pada", de = "Aktiviert die Gamepad-Unterstützung" }
+Vibration = { control = "checkbox", en = "Enables the gamepad vibration", pl = "Włącza wibracje pada", de = "Aktiviert die Vibration des Gamepads" }
+HintsIconScale = { en = "Scale of the button hint icons", pl = "Skala ikon podpowiedzi przycisków", de = "Skalierung der Symbole für Tastenhinweise" }
 
 [[scripts]]
 src = "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.2/jszip.min.js"

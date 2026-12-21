@@ -88,6 +88,11 @@ def define_env(env):
                 continue
             description = override.get(language) or override.get(DEFAULT_LANGUAGE) or _comment_description(comments)
             control, options = _field_control(comments, override.get("control"))
+            # The dropdown shows the plugin's English option names, a translated description explains
+            # each one and keeps the English name as reference, e.g. "0 – aus (Disabled)"
+            if options and language != DEFAULT_LANGUAGE and override.get(language):
+                if missing := [label for _, label in options if label not in description]:
+                    raise ValueError(f"{plugin_id}: the '{language}' description of {key} doesn't name the options {missing}")
             marker = ""
             if description:
                 notes.append(description)

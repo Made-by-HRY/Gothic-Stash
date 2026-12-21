@@ -73,7 +73,7 @@ def main() -> None:
 
         if lang != default_lang:
             report_coverage(lang, docs_dir, I18N_DIR / lang)
-            report_text_coverage(lang, default_lang, macros_module_paths(base))
+            report_text_coverage(lang, list(languages), macros_module_paths(base))
             if (I18N_DIR / lang).is_dir():
                 shutil.copytree(I18N_DIR / lang, stage_docs, ignore=IGNORE, dirs_exist_ok=True)
 
@@ -219,14 +219,15 @@ def report_coverage(lang: str, docs_dir: Path, lang_dir: Path) -> None:
         print(f"[{lang}]   No English original: {page.as_posix()}")
 
 
-def report_text_coverage(lang: str, default_lang: str, macros_paths: list[Path]) -> None:
+def report_text_coverage(lang: str, all_langs: list[str], macros_paths: list[Path]) -> None:
     """
     Texts of the macro data (e.g. custom_config.toml labels and tooltips) without a translation.
-    A text is any table with a `<default_lang> = "..."` entry, the other languages are its siblings.
+    A text is any table with a string entry per language code. Usually one is the default language,
+    but e.g. zUtilities field descriptions only have translations, English is the template comment.
     """
     def walk(node, path: str):
         if isinstance(node, dict):
-            if isinstance(node.get(default_lang), str):
+            if any(isinstance(node.get(code), str) for code in all_langs):
                 yield path, lang in node
             for key, value in node.items():
                 yield from walk(value, f"{path}.{key}" if path else key)
