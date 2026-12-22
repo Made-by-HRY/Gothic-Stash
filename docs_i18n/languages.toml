@@ -19,6 +19,7 @@ flag = "pl"
 "Home" = "Strona główna"
 "Custom Config" = "Niestandardowa konfiguracja"
 "Technical FAQ" = "Techniczne FAQ"
+"Troubleshooting" = "Rozwiązywanie problemów"
 
 [languages.de]
 name = "Deutsch"
@@ -28,3 +29,4 @@ flag = "de"
 "Home" = "Startseite"
 "Custom Config" = "Benutzerdefinierte Konfiguration"
 "Technical FAQ" = "Technische FAQ"
+"Troubleshooting" = "Fehlerbehebung"

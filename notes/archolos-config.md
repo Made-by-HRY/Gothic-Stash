@@ -32,6 +32,16 @@ the config only works with that version.
 - Tags are `YYYY.MM.DD.N` (UTC date, N from 1) and never reused. The release is a draft until its ZIPs are attached,
   because a published release is meant to be immutable.
 
+## Troubleshooting script (`archolos/troubleshooting.md`)
+- `docs/assets/sources/archolos_troubleshooting/` holds copies of `ArcholosTroubleshooting.ps1`, `archolos-plugins.json` and `archolos-texts/`
+  from the separate `archolos-troubleshooting` project. Update by copying all of them, then set `$BaseUrl` in the script copy again to
+  `https://made-by-hry.github.io/Gothic-Stash/assets/sources/archolos_troubleshooting` (empty in the project).
+- The hosted script reads the plugin list and the pl/de texts (`archolos-texts/<id>.json`, UTF-8) from `$BaseUrl`,
+  also when it was downloaded alone, so the page only offers the `.ps1` for download.
+- Keep the script ASCII: Windows PowerShell reads a downloaded file without BOM as ANSI. `irm` returns it as a string
+  even when served as `application/octet-stream` (checked with 5.1, not yet against GitHub Pages).
+- The page's Languages table copies the script's `$Languages` (date in `$LanguagesDate`), update both together.
+
 ## Union plugin templates
 - **A plugin update only needs its template replaced** with the section the game writes: keep CRLF and ASCII, and drop the
   localized zUtilities texts (`CantSave`, `CantLoad`, `NoSave`, `SaveCompleted`, `LoadCompleted`), so the plugin writes
