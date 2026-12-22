@@ -90,3 +90,5 @@ on_undefined = "strict"
 [project.markdown_extensions."pymdownx.details"]
 [project.markdown_extensions."pymdownx.superfences"]
 [project.markdown_extensions.md_in_html]
+# Keyboard keys, e.g. ++win+r++
+[project.markdown_extensions."pymdownx.keys"]

@@ -3,16 +3,29 @@
 A PowerShell script for the **Steam version** of Archolos. It finds missing files and files that don't belong in the game folder,
 walks you through the setup that the game's authors recommend, and installs Union plugins and the DirectX 11 renderer.
 
-Nothing changes without your yes. No game file is ever deleted: whatever is moved or replaced goes to
-`TheChroniclesOfMyrtana_removed` next to the game folder. This is a fan tool, not made by the game's authors.
+!!! info "Fan-made tool"
+    Made by HRY, a fan, not by the game's authors. Nothing changes without your yes, and no game file is ever deleted:
+    whatever is moved or replaced goes to `TheChroniclesOfMyrtana_removed` next to the game folder.
 
 ## Run It
 
-Open **Windows PowerShell** (Start menu, type `powershell`). PowerShell 7 does not work. Paste this and press Enter:
+Press ++win+r++, type `powershell` and press ++enter++. This opens **Windows PowerShell**, PowerShell 7 does not work.
+Paste this command with ++ctrl+v++ and press ++enter++:
 
 ```powershell
 irm https://made-by-hry.github.io/Gothic-Stash/assets/sources/archolos_troubleshooting/ArcholosTroubleshooting.ps1 | iex
 ```
+
+!!! tip "Running scripts is disabled on this system?"
+    Windows runs only the PowerShell script files that its execution policy allows, by default often none.
+    The command above isn't affected, because it runs the script's text and not a file. A downloaded `.ps1` is:
+    allow scripts for the open PowerShell window only, nothing changes once it's closed:
+
+    ```powershell
+    Set-ExecutionPolicy -Scope Process Bypass -Force
+    ```
+
+    If Windows says that Smart App Control blocked the script, see [Recommended Setup](#recommended-setup).
 
 It finds the game in your Steam libraries and first asks for its own language, English, Polish or German.
 It suggests the language your game has in Steam (else the one of Windows), so usually Enter is enough:
@@ -45,15 +58,13 @@ To give options right away, e.g. a preview of a cleanup in German, use this form
     1. Download [ArcholosTroubleshooting.ps1](../assets/sources/archolos_troubleshooting/ArcholosTroubleshooting.ps1)
        into the game folder (Steam: right-click the game > Manage > Browse local files).
        It loads its translations and the plugin list from this site.
-    2. Click the address bar of that folder window, type `powershell` and press Enter.
-    3. Allow scripts for this window only and start it:
+    2. Click the address bar of that folder window, type `powershell` and press ++enter++.
+    3. Allow scripts for this window only (see the tip above) and start it:
 
     ```powershell
     Set-ExecutionPolicy -Scope Process Bypass -Force
     .\ArcholosTroubleshooting.ps1
     ```
-
-    If Windows says that Smart App Control blocked the script, see [Recommended Setup](#recommended-setup).
 
 ## What It Reports
 

@@ -3,16 +3,29 @@
 Skrypt PowerShell dla **wersji Archolos ze Steama**. Znajduje brakujące pliki i pliki, które nie należą do folderu gry,
 prowadzi przez konfigurację zalecaną przez twórców gry oraz instaluje pluginy Union i renderer DirectX 11.
 
-Nic się nie zmieni bez twojej zgody. Żaden plik gry nie jest usuwany: wszystko, co zostaje przeniesione lub zastąpione,
-trafia do folderu `TheChroniclesOfMyrtana_removed` obok folderu gry. To narzędzie fanowskie, nie od twórców gry.
+!!! info "Narzędzie fanowskie"
+    Stworzone przez HRY, fana, a nie przez twórców gry. Nic się nie zmieni bez twojej zgody i żaden plik gry nie jest usuwany:
+    wszystko, co zostaje przeniesione lub zastąpione, trafia do folderu `TheChroniclesOfMyrtana_removed` obok folderu gry.
 
 ## Uruchomienie
 
-Otwórz **Windows PowerShell** (menu Start, wpisz `powershell`). PowerShell 7 nie działa. Wklej to polecenie i naciśnij Enter:
+Naciśnij ++win+r++, wpisz `powershell` i naciśnij ++enter++. Otworzy się **Windows PowerShell**, PowerShell 7 nie działa.
+Wklej to polecenie za pomocą ++ctrl+v++ i naciśnij ++enter++:
 
 ```powershell
 irm https://made-by-hry.github.io/Gothic-Stash/assets/sources/archolos_troubleshooting/ArcholosTroubleshooting.ps1 | iex
 ```
+
+!!! tip "Uruchamianie skryptów jest wyłączone w tym systemie?"
+    Windows uruchamia tylko te pliki skryptów PowerShell, na które pozwalają zasady wykonywania, domyślnie często żadne.
+    Polecenie powyżej tego nie dotyczy, bo uruchamia tekst skryptu, a nie plik. Pobrany plik `.ps1` już tak:
+    zezwól na skrypty tylko w otwartym oknie PowerShell, po jego zamknięciu nic się nie zmienia:
+
+    ```powershell
+    Set-ExecutionPolicy -Scope Process Bypass -Force
+    ```
+
+    Jeśli Windows zgłosi, że Inteligentna kontrola aplikacji zablokowała skrypt, zobacz [Zalecana konfiguracja](#zalecana-konfiguracja).
 
 Skrypt sam znajdzie grę w bibliotekach Steama i najpierw zapyta o swój język: polski, angielski lub niemiecki.
 Proponuje język, który gra ma ustawiony w Steamie (a jeśli nie zna go, język Windowsa), więc zwykle wystarczy Enter:
@@ -45,15 +58,13 @@ Co chcesz zrobić?
     1. Pobierz [ArcholosTroubleshooting.ps1](../assets/sources/archolos_troubleshooting/ArcholosTroubleshooting.ps1)
        do folderu gry (Steam: prawy przycisk myszy na grze > Zarządzaj > Przeglądaj pliki lokalne).
        Tłumaczenia i listę pluginów skrypt pobierze z tej strony.
-    2. Kliknij pasek adresu tego okna folderu, wpisz `powershell` i naciśnij Enter.
-    3. Zezwól na skrypty tylko w tym oknie i uruchom skrypt:
+    2. Kliknij pasek adresu tego okna folderu, wpisz `powershell` i naciśnij ++enter++.
+    3. Zezwól na skrypty tylko w tym oknie (zobacz wskazówkę powyżej) i uruchom skrypt:
 
     ```powershell
     Set-ExecutionPolicy -Scope Process Bypass -Force
     .\ArcholosTroubleshooting.ps1
     ```
-
-    Jeśli Windows zgłosi, że Inteligentna kontrola aplikacji zablokowała skrypt, zobacz [Zalecana konfiguracja](#zalecana-konfiguracja).
 
 ## Co oznaczają wyniki
 
