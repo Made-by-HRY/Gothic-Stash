@@ -29,7 +29,8 @@ nav = [
 # Both share the same markup, so extra.js / extra.css / archolos_custom_config/*.js work with either.
 variant = "modern"
 language = "en"
-features = ["navigation.indexes"]
+# content.code.copy: copy-to-clipboard button on code blocks, e.g. the troubleshooting commands
+features = ["navigation.indexes", "content.code.copy"]
 # Template overrides, e.g. the language picker keeping the current page (partials/alternate.html)
 custom_dir = "overrides"
 
