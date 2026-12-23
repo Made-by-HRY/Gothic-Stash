@@ -1,10 +1,11 @@
 {
-  "updated": "2026-12-22",
+  "updated": "2026-12-23",
   "source": "https://sefaris.eu/union/plugins",
   "plugins": [
     {"name":"ezDialogueSkipper","url":"https://github.com/fyryNy/ezDialogueSkipper/releases/latest/download/ezDialogueSkipper.vdf","about":"Skips queued dialogue lines while you hold a key"},
     {"name":"FlyingCreaturesFix","url":"https://github.com/fyryNy/FlyingCreaturesFix/releases/latest/download/FlyingCreaturesFix.vdf","about":"Fixes monsters stuck on ledges or flying out of reach"},
     {"name":"GothicRichPresence","url":"https://github.com/Franisz/GothicRichPresence/releases/latest/download/GothicRichPresence.vdf","about":"Shows your guild, level, chapter and place in Discord"},
+    {"name":"GRawInput","repository":"SaiyansKing/GRawInput","about":"Takes mouse and keyboard input directly from Windows. Helps with fast mice, Alt+Tab and overlays","recommended":true},
     {"name":"Hedin_Simple_Inventory","url":"https://storage.sefaris.eu/static/Hedin_Simple_Inventory.vdf?v=1","about":"Inventory as a plain list instead of tiles"},
     {"name":"Hedin_Union_Adv_Inventory","url":"https://storage.sefaris.eu/static/Hedin_Union_Adv_Inventory.vdf?v=1","about":"Extended inventory with many new features"},
     {"name":"Hedin_Union_AutoQuickLoot","url":"https://storage.sefaris.eu/static/Hedin_Union_AutoQuickLoot.vdf?v=1","about":"Loots automatically, without pressing a key"},

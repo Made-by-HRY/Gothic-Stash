@@ -1,150 +1,269 @@
 # Rozwiązywanie problemów
 
-Skrypt PowerShell dla **wersji Archolos ze Steama**. Znajduje brakujące pliki i pliki, które nie należą do folderu gry,
-prowadzi przez konfigurację zalecaną przez twórców gry oraz instaluje pluginy Union i renderer DirectX 11.
+Archolos się nie uruchamia, sam się wyłącza albo źle wygląda? Ten skrypt sprawdza grę **ze Steam lub GOG** i pomaga ją naprawić.
+Może też zainstalować pluginy, renderer DirectX 11 oraz GRawInput do obsługi myszy.
 
 !!! info "Narzędzie fanowskie"
-    Stworzone przez HRY, fana, a nie przez twórców gry. Nic się nie zmieni bez twojej zgody i żaden plik gry nie jest usuwany:
-    wszystko, co zostaje przeniesione lub zastąpione, trafia do folderu `TheChroniclesOfMyrtana_removed` obok folderu gry.
+    Stworzone przez HRY, fana, a nie przez autorów gry. W grze nic się nie zmienia, dopóki nie wybierzesz tego w menu,
+    a żaden plik gry nie jest usuwany: wszystko, co zostaje przeniesione lub zastąpione, trafia do [folderu kopii zapasowej](#cofanie-zmian).
 
-## Uruchomienie
+## Uruchomienie skryptu
 
-Naciśnij ++win+r++, wpisz `powershell` i naciśnij ++enter++. Otworzy się **Windows PowerShell**, PowerShell 7 nie działa.
-Wklej to polecenie za pomocą ++ctrl+v++ i naciśnij ++enter++:
-
-```powershell
-irm https://made-by-hry.github.io/Gothic-Stash/assets/sources/archolos_troubleshooting/ArcholosTroubleshooting.ps1 | iex
-```
-
-!!! tip "Uruchamianie skryptów jest wyłączone w tym systemie?"
-    Windows uruchamia tylko te pliki skryptów PowerShell, na które pozwalają zasady wykonywania, domyślnie często żadne.
-    Polecenie powyżej tego nie dotyczy, bo uruchamia tekst skryptu, a nie plik. Pobrany plik `.ps1` już tak:
-    zezwól na skrypty tylko w otwartym oknie PowerShell, po jego zamknięciu nic się nie zmienia:
+1. Zamknij grę.
+2. Naciśnij ++win+r++, wpisz `powershell` i naciśnij ++enter++.
+3. Skopiuj to polecenie, wklej je do niebieskiego lub czarnego okna za pomocą ++ctrl+v++ i naciśnij ++enter++:
 
     ```powershell
-    Set-ExecutionPolicy -Scope Process Bypass -Force
+    irm https://made-by-hry.github.io/Gothic-Stash/assets/sources/archolos_troubleshooting/ArcholosTroubleshooting.ps1 | iex
     ```
 
-    Jeśli Windows zgłosi, że Inteligentna kontrola aplikacji zablokowała skrypt, zobacz [Zalecana konfiguracja](#zalecana-konfiguracja).
+4. Wybierz język skryptu: polski, angielski lub niemiecki. Enter wybiera proponowany.
 
-Skrypt sam znajdzie grę w bibliotekach Steama i najpierw zapyta o swój język: polski, angielski lub niemiecki.
-Proponuje język, który gra ma ustawiony w Steamie (a jeśli nie zna go, język Windowsa), więc zwykle wystarczy Enter:
-
-```
-Język tego skryptu:
-  1. Polski (zalecany, bo gra jest w tym języku)
-  2. English
-  3. Deutsch
-```
-
-Potem sprawdzi grę i pokaże menu:
+Skrypt znajdzie grę, sprawdzi jej pliki i pokaże to menu. Wpisz numer i naciśnij ++enter++:
 
 ```
 Co chcesz zrobić?
   1. Sprawdź pliki gry
-  2. Przenieś nieoczekiwane pliki poza folder gry
-  3. Konfiguracja zalecana przez autorów gry, krok po kroku
-  4. Dodatki polecane przez HRY: pluginy i renderer DirectX 11
-  5. Więcej opcji: języki, inne pluginy, odinstalowanie
+  2. Konfiguracja zalecana przez autorów gry, krok po kroku
+  3. Dodatki polecane przez HRY: pluginy, renderer DirectX 11 i ustawienia
+  4. Więcej opcji: języki, inne pluginy, odinstalowanie
+  5. Przenieś nieoczekiwane pliki poza folder gry
 ```
 
-Żeby od razu podać opcje, np. podgląd czyszczenia po polsku, użyj tej formy:
+Pozycja 5 jest widoczna tylko wtedy, gdy skrypt znalazł nieoczekiwane pliki.
 
-```powershell
-& ([scriptblock]::Create((irm https://made-by-hry.github.io/Gothic-Stash/assets/sources/archolos_troubleshooting/ArcholosTroubleshooting.ps1))) -Cleanup -WhatIf -ScriptLanguage Polish
-```
+??? question "Skrypt się nie uruchamia albo nie znajduje gry"
+    | Problem | Rozwiązanie |
+    |---|---|
+    | Skrypt informuje, że potrzebuje Windows PowerShell 5.1 | To okno to PowerShell 7. Otwórz **Windows PowerShell** z menu Start |
+    | „Uruchamianie skryptów jest wyłączone w tym systemie” | Dotyczy to tylko pobranego pliku. Użyj polecenia powyżej albo zobacz następną ramkę |
+    | Blokuje go inteligentna kontrola aplikacji (Smart App Control) | Najpierw zdecyduj o [kroku 4 zalecanej konfiguracji](#zalecana-konfiguracja) |
+    | Nie może czegoś pobrać | Sprawdź połączenie z internetem i czy zapora nie blokuje programu PowerShell |
+    | Nie znajduje gry albo znajduje niewłaściwą | Wybierz 4, potem 7 i podaj pełną ścieżkę do folderu gry |
 
 ??? note "Uruchomienie z pobranego pliku"
-    1. Pobierz [ArcholosTroubleshooting.ps1](../assets/sources/archolos_troubleshooting/ArcholosTroubleshooting.ps1)
-       do folderu gry (Steam: prawy przycisk myszy na grze > Zarządzaj > Przeglądaj pliki lokalne).
-       Tłumaczenia i listę pluginów skrypt pobierze z tej strony.
-    2. Kliknij pasek adresu tego okna folderu, wpisz `powershell` i naciśnij ++enter++.
-    3. Zezwól na skrypty tylko w tym oknie (zobacz wskazówkę powyżej) i uruchom skrypt:
+    1. Otwórz folder gry. Steam: prawy przycisk myszy na grze > Zarządzaj > Przeglądaj pliki lokalne.
+       GOG Galaxy: przycisk obok Graj > Zarządzaj instalacją > Pokaż folder.
+    2. Zapisz w nim plik [ArcholosTroubleshooting.ps1](../assets/sources/archolos_troubleshooting/ArcholosTroubleshooting.ps1).
+       Wszystko inne, czego potrzebuje, skrypt pobierze z tej strony.
+    3. Kliknij pasek adresu w oknie folderu, wpisz `powershell` i naciśnij ++enter++.
+    4. Zezwól na skrypty tylko w tym oknie i uruchom skrypt:
 
     ```powershell
     Set-ExecutionPolicy -Scope Process Bypass -Force
     .\ArcholosTroubleshooting.ps1
     ```
 
-## Co oznaczają wyniki
+## Co wybrać
 
-| Wynik | Znaczenie | Rozwiązanie |
+**4 → 2** oznacza: wybierz 4 w menu, a potem 2 w następnym.
+
+| Problem lub cel | Wybierz | Szczegóły |
 |---|---|---|
-| `MISSING` | Tego pliku brakuje w grze | Steam: Właściwości > Zainstalowane pliki > Sprawdź spójność plików gry |
-| `UNEXPECTED` | Mod, pozostałość albo plik utworzony przez grę | Pozycja 2 w menu albo `-Cleanup` |
-
-- Zamknij grę przed czyszczeniem. Czyszczenie przenosi też mody dodane celowo. Zachowasz je dzięki
-  `-Ignore 'Data\Plugins\zUtilities.vdf'` (`*` pasuje do wszystkiego).
-- Logi, raporty awarii i `Data\$Templates$` pojawiają się przy każdym uruchomieniu gry. Nie są problemem.
-- Żeby cofnąć czyszczenie, skopiuj pliki z `TheChroniclesOfMyrtana_removed\<data>` z powrotem do folderu gry.
-- Sprawdzenie porównuje tylko nazwy plików, nie wykryje uszkodzonego pliku o poprawnej nazwie.
+| Gra się nie uruchamia albo sama się wyłącza | **2** | [Zalecana konfiguracja](#zalecana-konfiguracja) |
+| Może brakować plików albo zostały pliki po modach | **1** | [Sprawdzanie plików gry](#sprawdzanie-plikow-gry) |
+| Ustawienia są zepsute | **3 → 5** | [Ustawienia bazowe](#ustawienia-bazowe) |
+| Chcesz wszystko, co poleca HRY | **3** | [Polecane dodatki](#polecane-dodatki) |
+| Chcesz lepszej grafiki albo renderer sprawia problemy | **4 → 4** | [Renderery DirectX 11](#renderery-directx-11) |
+| Trudno sterować myszą albo Alt+Tab sprawia problemy | **4 → 2** | [GRawInput](#pluginy-i-grawinput) |
+| Chcesz dodać lub zaktualizować pluginy | **4 → 2** | [Pluginy i GRawInput](#pluginy-i-grawinput) |
+| Chcesz grać w innym języku | **4 → 1** | [Języki gry](#jezyki-gry) |
+| Chcesz usunąć to, co zainstalował skrypt | **4 → 6** | [Cofanie zmian](#cofanie-zmian) |
 
 ## Zalecana konfiguracja
 
-Pozycja 3 w menu (`-Steps`) przechodzi przez to, o co proszą twórcy gry, pokazuje, co znajduje na twoim PC, i przy każdym kroku proponuje pomoc:
+**Menu: 2.** O to proszą autorzy gry. Skrypt pokazuje, co znajduje na twoim komputerze, i przy każdym kroku proponuje pomoc.
+Enter pomija krok.
 
-1. Zainstaluj grę całkowicie od nowa (najpierw skopiuj zapisy). Albo bez ponownego pobierania: przenieś nieoczekiwane pliki i sprawdź spójność plików gry w Steamie.
-2. Nie dodawaj Uniona samodzielnie, wersja 2.0 już go zawiera.
-3. Dodaj `KmLib.dll`, `Gothic2.exe` i folder gry do wykluczeń Windows Defendera.
-4. Wyłącz Inteligentną kontrolę aplikacji (Smart App Control): Zabezpieczenia Windows > Kontrola aplikacji i przeglądarki >
-   Ustawienia inteligentnej kontroli aplikacji. Ponowne włączenie może nie być możliwe bez resetowania Windowsa.
-5. Zainstaluj ponownie [Microsoft Visual C++ Redistributable All-in-One](https://github.com/abbodi1406/vcredist/releases/tag/v0.107.0).
-6. Upewnij się, że twój język jest dostępny, zobacz [Języki](#jezyki).
+1. **Zainstaluj grę całkowicie od nowa.** Najpierw skopiuj zapisy gry w inne miejsce. Żeby uniknąć dużego pobierania, skrypt może
+   zamiast tego przenieść nieoczekiwane pliki, a Steam lub GOG Galaxy naprawi resztę po kroku 3.
+2. **Nie dodawaj Union samodzielnie.** Wersja 2.0 gry już go zawiera.
+3. **Dodaj grę do wykluczeń programu Windows Defender.** Możesz wybrać cały folder gry, jak proszą autorzy,
+   albo tylko pliki programów gry. Druga opcja jest bezpieczniejsza, bo wszystko inne jest nadal sprawdzane.
+4. **Wyłącz inteligentną kontrolę aplikacji (Smart App Control):** Zabezpieczenia Windows > Sterowanie aplikacjami i przeglądarką >
+   Ustawienia inteligentnej kontroli aplikacji > Wyłączone. Skrypt tylko otwiera tę stronę.
+5. **Zainstaluj ponownie biblioteki Visual C++** z pakietu
+   [All-in-One](https://github.com/abbodi1406/vcredist/releases/tag/v0.107.0). Przygotowuje go abbodi1406, a nie Microsoft.
+6. **Upewnij się, że gra ma twój język.** Zobacz [Języki gry](#jezyki-gry).
 
-Kroki 3 i 5 zmieniają cały komputer, dlatego Windows przy każdym z nich prosi o uprawnienia administratora.
+!!! tip "Wypróbuj grę po kroku 3"
+    Niektórym graczom wystarczyło samo wykluczenie. Skrypt pyta, czy gra teraz działa, i jeśli tak, kończy w tym miejscu.
 
-## Pluginy i renderer
+!!! warning "Kroki 4 i 5 zmieniają cały komputer"
+    Ponowne włączenie inteligentnej kontroli aplikacji może nie być możliwe bez zresetowania systemu Windows.
 
-Pozycja 4 w menu (`-RecommendedExtras`) instaluje to, co poleca HRY. Zostały przetestowane z Archolos, ale nie pochodzą od jego twórców.
-Najpierw uruchom grę bez nich.
+Kroki 3 i 5 wymagają uprawnień administratora. Windows sam o nie poprosi, więc nie uruchamiaj skryptu jako administrator.
+
+## Sprawdzanie plików gry
+
+**Menu: 1.** Skrypt robi to też przy każdym uruchomieniu.
+
+| Wynik | Znaczenie | Co zrobić |
+|---|---|---|
+| `BRAKUJE` | Gra powinna mieć ten plik | Napraw grę w Steam lub GOG Galaxy, patrz niżej |
+| `NIEOCZEKIWANY` | Nie należy do gry: mod albo pozostałość | Nic, jeśli gra działa. W przeciwnym razie pozycja 5 w menu |
+
+- **Naprawa w Steam:** prawy przycisk myszy na grze > Właściwości > Zainstalowane pliki > Sprawdź spójność plików gry.
+- **Naprawa w GOG Galaxy:** przycisk obok Graj > Zarządzaj instalacją > Zweryfikuj / Napraw.
+- **Pozycja 5 przenosi też mody dodane przez ciebie.** Zapisy gry i dodatki zainstalowane przez ten skrypt zostają.
+- „Utworzone przez grę” to liczba dzienników i podobnych plików. Są normalne.
+- Skrypt porównuje tylko nazwy. Nie zauważy uszkodzonego pliku o poprawnej nazwie.
+
+W wersji ze Steam skrypt proponuje też zapisanie czystego folderu `System` jako `system.zip`. Zgódź się, chyba że uważasz, że pliki
+w nim były zmieniane. Jeśli później jakiś mod coś zepsuje, **4 → 9** przywróci ten folder.
+
+## Polecane dodatki
+
+**Menu: 3.** To HRY poleca do gry. Wszystko zostało przetestowane z Archolos, ale nie pochodzi od autorów gry.
+Najpierw uruchom grę bez dodatków, żeby było wiadomo, skąd bierze się ewentualny późniejszy problem.
 
 | Dodatek | Co robi |
 |---|---|
-| `Union_MarvinHelper` | Rozszerza konsolę i tryb Marvina |
-| `Union_QuickLoot` | Podnoszenie przedmiotów bez otwierania ekwipunku |
+| `Union_MarvinHelper` | Rozszerza konsolę i tryb Marvin |
+| `Union_QuickLoot` | Zbiera łupy bez otwierania ekwipunku |
 | `zUtilities` | Wiele opcji rozgrywki, ustawianych w menu gry |
-| `GD3D11-RB` | [Renderer DirectX 11](https://github.com/Rebrond/GD3D11-RB/releases/latest) stworzony dla Archolos |
+| `GRawInput` | Pobiera sygnały myszy i klawiatury bezpośrednio z Windows |
+| `GD3D11-RB` | Renderer DirectX 11 |
+| Ustawienia bazowe | Zastępują twoje ustawienia bezpiecznym punktem wyjścia |
 
-Więcej opcji (pozycja 5) instaluje inne pluginy z [sefaris.eu](https://sefaris.eu/union/plugins) i usuwa to, co zainstalował
-skrypt. Żeby zaktualizować, zainstaluj ponownie. Pluginy uruchamiają własny kod w grze: skrypt sprawdza, czy pobrany plik
-pochodzi z Sefaris lub GitHuba, ale nie oceni, czy plugin jest bezpieczny i czy działa z Archolos.
+Potem wybierasz, co chcesz:
 
-## Języki
+```
+  1. Wszystko: pluginy, renderer i ustawienia bazowe
+  2. Pluginy i renderer, bez ustawień bazowych
+  3. Tylko pluginy
+  4. Tylko renderer
+  5. Tylko ustawienia bazowe
+```
 
-Nie każdy język jest w każdej gałęzi na Steamie. Więcej opcji > 1 (`-Language`) pokazuje aktualny stan. Na dzień 22 grudnia 2026:
+GRawInput jest tu liczony jako plugin. Żeby później zaktualizować dodatki, wybierz to samo jeszcze raz.
 
-| Język | Gdzie w niego zagrać |
+### Ustawienia bazowe
+
+**Menu: 3 → 5.** To pliki, na których opiera się strona [Niestandardowa konfiguracja](custom_config.md). Zastępują `Gothic.ini`,
+`SystemPack.ini` oraz, jeśli masz renderer, jego plik `UserSettings.ini`.
+
+- **Wszystkie twoje ustawienia zostają zresetowane**, także klawisze, głośność i pluginy. Stare pliki trafiają do [folderu kopii zapasowej](#cofanie-zmian).
+- Rozdzielczość to potem 1920x1080. Zmienisz ją w grze.
+- Jeśli chcesz samodzielnie wybrać ustawienia, użyj strony [Niestandardowa konfiguracja](custom_config.md).
+
+## Renderery DirectX 11
+
+**Menu: 4 → 4.** Renderery nie działają tak samo na każdym komputerze. Jeśli jeden sprawia problemy, wypróbuj inny:
+
+| Renderer | Informacje |
+|---|---|
+| [`GD3D11-RB`](https://github.com/Rebrond/GD3D11-RB/releases) | **Polecany przez HRY**, przetestowany z Archolos. Od Rebrond. Autor podaje, że przy zmianach pomagały narzędzia AI |
+| [`GD3D11-SaiyansKing`](https://github.com/SaiyansKing/GD3D11/releases) | Od SaiyansKing. Na nim opiera się GD3D11-RB |
+| [`GD3D11-kirides`](https://github.com/kirides/GD3D11/releases) | Od kirides. Zawiera obejście [awarii przy zapisywaniu gry](https://github.com/kirides/GD3D11/issues/614) w Archolos 2.0 |
+| [`GD3D11-fyryNy`](https://github.com/fyryNy/GD3D11/releases) | Od fyryNy |
+
+Trzy ostatnie nie były testowane przez HRY.
+
+- Zainstalowany może być tylko jeden renderer. Wybrany zastępuje poprzedni, ale dopiero po pobraniu i sprawdzeniu.
+- Zawsze instalowane jest najnowsze wydanie, także testowe. Żeby zaktualizować renderer, wybierz go ponownie.
+- Jeśli po zmianie grafika wygląda źle, usuń `System\GD3D11\UserSettings.ini`.
+- GD3D11-RB ma opcjonalne pluginy. Wybierzesz je w **4 → 5**.
+
+## Pluginy i GRawInput
+
+**Menu: 4 → 2.** Pokazuje listę do wyboru: pluginy Union z [sefaris.eu](https://sefaris.eu/union/plugins) oraz
+[GRawInput](https://github.com/SaiyansKing/GRawInput/releases) z GitHuba. Podaj numery lub nazwy albo `rec`, czyli wszystkie
+polecane. Żeby zaktualizować plugin, zainstaluj go ponownie.
+
+- **GRawInput** pomaga przy szybkich myszach, Alt+Tab i nakładkach. Jeśli mysz jest z nim za szybka lub za wolna,
+  zmień `SpeedMultiplierX` i `SpeedMultiplierY` w `System\GRawInput.ini`.
+- **Ustawienia od HRY** dla zUtilities, Union_QuickLoot, Union_MarvinHelper i zGamePad są opcjonalne: **4 → 3** dodaje je do `Gothic.ini`.
+
+!!! warning "Pluginy uruchamiają w grze własny kod"
+    Skrypt sprawdza, skąd pochodzi pobrany plik. Nie oceni, czy plugin jest bezpieczny i czy działa z Archolos.
+    Przetestowane zostały tylko polecane.
+
+## Języki gry
+
+**Menu: 4 → 1.** Nie każdy język jest na każdej gałęzi Steam. Skrypt pokazuje aktualny stan i kroki potrzebne do zmiany.
+Stan na 22 grudnia 2026:
+
+| Język | Gdzie w niego zagrać na Steam |
 |---|---|
 | polski, angielski, niemiecki, czeski, węgierski | Gałąź podstawowa |
 | hiszpański, włoski, rosyjski, ukraiński | Gałąź `crowdin` |
-| hiszpański (Ameryka Łacińska) | Gałąź `v1.2.11`, stara wersja |
+| hiszpański (Ameryka Łacińska) | Gałąź `v1.2.11`, stara wersja bez aktualizacji 2.0 |
 | francuski | Niedostępny |
 
-Gałąź zmienisz w Steamie w Właściwości > Wersje gry i bety, a język w Właściwości > Ogólne.
-Skrypt tylko otwiera te właściwości.
+- **Zmiana gałęzi w Steam:** prawy przycisk myszy na grze > Właściwości > Wersje gry i bety. Najpierw zrób kopię zapisów gry,
+  bo zapis może nie działać w innej wersji.
+- **Zmiana języka w Steam:** Właściwości > Ogólne.
+- **GOG** ma pięć języków z pierwszego wiersza: przycisk obok Graj > Zarządzaj instalacją > Konfiguruj > Język.
 
-## Opcje
+## Wersja z GOG
 
-Każda pozycja menu jest też opcją. Dodaj je do polecenia z sekcji [Uruchomienie](#uruchomienie), także kilka naraz:
+Pluginy, renderery i ustawienia działają tak samo jak w wersji ze Steam. Różnice są takie:
 
-| Opcja | Co robi |
+- **Do sprawdzenia plików skrypt potrzebuje listy z GOG.** Ma mniej niż 1 MB, a skrypt pyta, zanim ją pobierze.
+- **GOG nie ma listy dla każdej wersji.** Skrypt używa wtedy listy najnowszej wersji. Pokazuje tylko różnice
+  i nie przenosi żadnych plików.
+- Skrypt nie może otworzyć GOG Galaxy, ale podpowiada, gdzie kliknąć.
+- Nie może porównać plików gry z oryginałami i nie proponuje utworzenia `system.zip`.
+- Jeśli masz obie wersje, skrypt wybiera tę ze Steam. Żeby użyć drugiej, wybierz **4 → 7**.
+
+Obsługę GOG przetestowano z prawdziwą listą plików z GOG, ale jeszcze nie z prawdziwą instalacją.
+
+## Cofanie zmian
+
+**Pluginy, GRawInput lub renderer:** **4 → 6** usuwa je i przywraca pliki, które zastąpiły. Zrób to najpierw.
+
+**Wszystko inne** jest w folderze kopii zapasowej obok folderu gry, na przykład `TheChroniclesOfMyrtana_removed\<data>`.
+Skopiuj zawartość tych folderów z powrotem do folderu gry:
+
+| Folder | Co w nim jest |
 |---|---|
-| `-Cleanup` | Przenosi nieoczekiwane pliki poza folder gry |
-| `-WhatIf` | Podgląd pozostałych opcji, bez wprowadzania zmian |
-| `-Steps` | Zalecana konfiguracja, krok po kroku |
-| `-RecommendedExtras [all]` | Pluginy i renderer polecane przez HRY |
-| `-Plugins [nazwy]` | Instaluje pluginy Union, `rec` instaluje polecane |
-| `-Renderer`, `-RendererPlugins [nazwy]` | Instaluje renderer, bez jego dodatkowych pluginów lub z nimi |
-| `-Uninstall <nazwy>` | Usuwa pluginy lub renderer zainstalowane przez skrypt, `all` usuwa wszystko |
-| `-RestoreSystem` | Przywraca folder `System` z pliku `system.zip` w folderze gry |
-| `-Language [nazwa]` | Języki gry w poszczególnych gałęziach i jak je zmienić |
-| `-ScriptLanguage <nazwa>` | Język skryptu: `Polish`, `English` lub `German`, bez pytania |
-| `-Ignore <ścieżki>` | Pliki, których ten przebieg ma nie ruszać |
-| `-GameDir <ścieżka>` | Folder gry, jeśli nie zostanie znaleziony automatycznie |
-| `-Help` | Wszystkie opcje z przykładami |
+| `unexpected` | Pliki przeniesione poza folder gry |
+| `overwritten` | Twoje stare ustawienia i pliki zastąpione przy przywracaniu folderu `System` |
+| `replaced` | Pliki zastąpione przez plugin lub renderer. Przywraca je **4 → 6** |
+| `uninstalled` | Pliki usuniętych pluginów i rendererów |
 
-Z każdą inną opcją niż `-ScriptLanguage` skrypt nie pyta o język i używa proponowanego.
-`-Help` i log są zawsze po angielsku, żeby inni mogli ci pomóc. Log jest w
-`%LOCALAPPDATA%\ArcholosTroubleshooting` albo obok skryptu, jeśli uruchomiono go z pobranego pliku.
+**Wykluczenia w Windows Defender:** Zabezpieczenia Windows > Ochrona przed wirusami i zagrożeniami > Zarządzaj ustawieniami >
+Dodaj lub usuń wykluczenia.
 
-Nadal coś nie działa? Zajrzyj do [Technicznego FAQ](technical_faq.md) albo użyj [zalecanej konfiguracji](custom_config.md).
+## Opcje wiersza polecenia
+
+Jeśli korzystasz z menu, nie są potrzebne. Żeby dodać opcje do polecenia, użyj tej formy. Ten przykład pokazuje po polsku, które
+pliki zostałyby przeniesione:
+
+```powershell
+& ([scriptblock]::Create((irm https://made-by-hry.github.io/Gothic-Stash/assets/sources/archolos_troubleshooting/ArcholosTroubleshooting.ps1))) -Cleanup -WhatIf -ScriptLanguage Polish
+```
+
+!!! warning "`-Cleanup` i `-RestoreSystem` nie pytają o zgodę"
+    Zaczynają działać od razu, więc najpierw zobacz podgląd z opcją `-WhatIf`.
+
+??? note "Lista opcji"
+    | Opcja | Menu | Co robi |
+    |---|---|---|
+    | `-Steps` | 2 | Zalecana konfiguracja, krok po kroku |
+    | `-RecommendedExtras [all lub settings]` | 3 | Dodatki polecane przez HRY. `all` instaluje wszystko, `settings` tylko ustawienia bazowe |
+    | `-Cleanup` | 5 | Przenosi nieoczekiwane pliki poza folder gry |
+    | `-Language [nazwa]` | 4 → 1 | Języki gry na każdej gałęzi i jak je zmienić |
+    | `-Plugins [nazwy]` | 4 → 2 | Instaluje lub aktualizuje pluginy i GRawInput, `rec` oznacza polecane |
+    | `-PluginConfig [nazwy]` | 4 → 3 | Ustawienia pluginów od HRY, `all` oznacza wszystkie zainstalowane |
+    | `-Renderer [nazwa]` | 4 → 4 | Instaluje lub aktualizuje renderer: `RB`, `SaiyansKing`, `kirides` lub `fyryNy` |
+    | `-RendererPlugins [nazwy]` | 4 → 5 | Instaluje GD3D11-RB z opcjonalnymi pluginami: nazwy, `all` lub `none` |
+    | `-Uninstall <nazwy>` | 4 → 6 | Usuwa pluginy lub renderer, `all` oznacza wszystko |
+    | `-GameDir <ścieżka>` | 4 → 7 | Używa tego folderu gry |
+    | `-ScriptLanguage <nazwa>` | 4 → 8 | Język skryptu: `Polish`, `English` lub `German` |
+    | `-RestoreSystem` | 4 → 9 | Przywraca folder `System` z pliku `system.zip` |
+    | `-WhatIf` | | Podgląd innych opcji, bez wprowadzania zmian |
+    | `-Ignore <ścieżki>` | | Pliki, których skrypt ma nie ruszać, np. `'Data\Plugins\zUtilities.vdf'`. `*` pasuje do wszystkiego |
+    | `-UnpackTo <ścieżka>` | | Razem z `-Renderer`: tylko rozpakowuje renderer do tego folderu |
+    | `-Help` | | Wszystkie opcje z przykładami, po angielsku |
+
+    Kilka nazw lub ścieżek oddziel przecinkami. Bez nazwy opcje z `[ ]` pokazują listę i pytają o wybór.
+
+## Nadal nie działa?
+
+Poproś o pomoc i dołącz dziennik. Zawsze jest po angielsku, żeby inni mogli go przeczytać:
+`%LOCALAPPDATA%\ArcholosTroubleshooting\ArcholosTroubleshooting.log` albo obok skryptu, jeśli został pobrany.
+Najpierw go przejrzyj, bo ścieżki folderów mogą zawierać twoją nazwę użytkownika Windows.
+
+Możesz też zajrzeć do [Technicznego FAQ](technical_faq.md) albo utworzyć własną [konfigurację](custom_config.md).

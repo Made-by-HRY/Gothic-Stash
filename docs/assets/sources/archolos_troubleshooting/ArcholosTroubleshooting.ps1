@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Troubleshooting script for the Steam version of The Chronicles Of Myrtana: Archolos.
+    Troubleshooting script for the Steam and GOG versions of The Chronicles Of Myrtana: Archolos.
 
 .DESCRIPTION
     Run with -Help to see all options and examples.
@@ -20,6 +20,7 @@ param(
     [switch]$RecommendedExtras,
     [switch]$Language,
     [switch]$Plugins,
+    [switch]$PluginConfig,
     [switch]$Renderer,
     [switch]$RendererPlugins,
     [string]$UnpackTo,
@@ -33,32 +34,68 @@ param(
 # the user's session. Only variables named like the options above are reset.
 $global:LASTEXITCODE = & {
     [CmdletBinding(SupportsShouldProcess = $true)]
-    param([switch]$FromMenu)    # the menu starts this block again, with the chosen option set
-    $Body = $MyInvocation.MyCommand.ScriptBlock
+    param([switch]$FROM_MENU)    # the menu starts this block again, with the chosen option set
+    $BODY = $MyInvocation.MyCommand.ScriptBlock
+    $ErrorActionPreference = 'Stop'
+    Set-StrictMode -Off    # a remote run would take it over from the user's session
+
+    # How to read this script: names in CAPITALS are global. They are set in the next four parts (values, help,
+    # options, state) or under "Start" at the end. Functions read them and never set them. They only change
+    # what is in the tables under "State". All other variables belong to the function they are in, and a
+    # function gets them as parameters. The self-test checks this. To see all parts, search for "# ----"
+    # (functions) and "# ====" (everything else). A run begins under "Start".
+
+    # ==== Values: this script ====
 
     # Address of the folder that this script and archolos-plugins.json are hosted in, without a slash at
     # the end. For GitHub, use raw.githubusercontent.com. Empty: not hosted yet.
-    $BaseUrl = 'https://made-by-hry.github.io/Gothic-Stash/assets/sources/archolos_troubleshooting'
-    $ScriptUrl = if ($BaseUrl) { "$BaseUrl/ArcholosTroubleshooting.ps1" }    # for the hints of a remote run
+    $BASE_URL = 'https://made-by-hry.github.io/Gothic-Stash/assets/sources/archolos_troubleshooting'
+    $SCRIPT_URL = if ($BASE_URL) { "$BASE_URL/ArcholosTroubleshooting.ps1" }    # for the hints of a remote run
+
+    # Names of the files that the script writes. The first two are in the data folder, and -ListFile and
+    # -LogFile replace them. The last one is in the game folder and says which extras are installed.
+    $DEFAULT_LIST_FILE = 'archolos-files.txt'
+    $DEFAULT_LOG_FILE = 'ArcholosTroubleshooting.log'
+    $RECORD_FILE = 'archolos-troubleshooting.json'
+
+    # Languages of this script. The texts are in $TEXT_FOLDER next to it, as <Id>.json. English is in the
+    # script itself. It is also used for texts that a file does not have.
+    $TEXT_FOLDER = 'archolos-texts'
+    $SCRIPT_LANGUAGES = @(
+        [PSCustomObject]@{ Id = 'en'; Name = 'English'; OwnName = 'English' }
+        [PSCustomObject]@{ Id = 'pl'; Name = 'Polish'; OwnName = 'Polski' }
+        [PSCustomObject]@{ Id = 'de'; Name = 'German'; OwnName = 'Deutsch' }
+    )
+
+    # The list of Union plugins. It is kept next to this script, so that players do not load the
+    # Sefaris page. notes\scripts\update-plugins.ps1 updates it. Plugins with "recommended": true are
+    # listed last, next to the question. Use it only for plugins that were tested with Archolos.
+    # A line with a "repository" instead of a "url" is a tool: the script takes its newest release on GitHub,
+    # which has to be a zip with the folders Data and System of the game.
+    $PLUGIN_FILE = 'archolos-plugins.json'
+
+    # ==== Values: the check of the game files ====
 
     # Findings to leave out of the report, both MISSING and UNEXPECTED. -Cleanup skips them too.
     # -Ignore adds to this list. One quoted path per line, relative to the game directory, as the report prints it.
     # Case is ignored. * and ? are wildcards, and * also matches subfolders.
-    $IgnoredWarnings = @(
+    $IGNORED_WARNINGS = @(
         # This script and its files, only when they are directly in the game directory
         'ArcholosTroubleshooting.ps1'
-        'ArcholosTroubleshooting.log'
-        'archolos-files.txt'
-        'archolos-plugins.json'
-        'archolos-troubleshooting.json'
-        'archolos-texts\*'
         'README.md'
+        $DEFAULT_LIST_FILE
+        $DEFAULT_LOG_FILE
+        $RECORD_FILE
+        $PLUGIN_FILE
+        "$TEXT_FOLDER\*"
         # Saved games: keep this entry, or -Cleanup will move your saves
         'saves*\*'
         # Named in Steam's launch options but not part of the depots
         'System\TheChroniclesOfMyrtana.ini'
         # Your settings for the DirectX 11 renderer. They stay when it is removed, for the next installation
         'System\GD3D11\UserSettings.ini'
+        # The same for GRawInput. The file is not on record if it was there before the installation
+        'System\GRawInput.ini'
         # Archives
         '*.zip'
         '*.7z'
@@ -72,19 +109,36 @@ $global:LASTEXITCODE = & {
 
     # Files that appear when the game runs. They are counted but not reported as a problem, and
     # -Cleanup moves them out too, because the game creates them again.
-    $GeneratedFiles = @(
+    $GENERATED_FILES = @(
         'Data\$Templates$\*'    # plugins unpacked by Union
         '*.log'
         '*.rpt'
         'System\Log.txt'
         'System\MSSSOFT.M3D'
-        'System\Autorun\desktop.ini'
+        'desktop.ini'    # from Windows: how it shows a folder
+        '*\desktop.ini'
     )
 
+    # A cleanup needs this share of the expected files, or the folder may not be Archolos. Gothic II has many
+    # files with the same names, so it has to be high.
+    $CLEANUP_MIN_SHARE = 0.75
+
+    # On screen, a folder with more findings than this becomes one line. A subfolder is deeper than "System\".
+    $MAX_LINES_FOLDER = 25
+    $MAX_LINES_SUBFOLDER = 10
+
+    # ==== Values: the game on Steam and GOG ====
+
+    $APP_ID = '1467450'    # on Steam
+    $INSTALL_DIR_NAME = 'TheChroniclesOfMyrtana'
+    # Files that Archolos has and Gothic II does not. Two, so one missing file doesn't hide the game.
+    $GAME_MARKERS = 'Data\KM_Scripts.mod', 'System\KmLib.dll'
+
     # Languages of the game: Steam's name, the depot with the files, and the branches that had files
-    # on $LanguagesDate. -Language asks Steam for the current state and uses this if that fails.
-    $LanguagesDate = '2026-12-22'
-    $Languages = @(
+    # on $GAME_LANGUAGES_DATE. -Language asks Steam for the current state and uses this if that fails.
+    $STEAM_INFO_URL = 'https://api.steamcmd.net/v1/info/' + $APP_ID
+    $GAME_LANGUAGES_DATE = '2026-12-22'
+    $GAME_LANGUAGES = @(
         @('polish', 'Polish', '1467452', 'public crowdin v1.2.11'),
         @('english', 'English', '1467453', 'public crowdin v1.2.11'),
         @('german', 'German', '1467456', 'public crowdin v1.2.11'),
@@ -99,79 +153,136 @@ $global:LASTEXITCODE = & {
     ) | ForEach-Object {
         [PSCustomObject]@{ Id = $_[0]; Name = $_[1]; Depot = $_[2]; Branches = @($_[3].Split(' ') | Where-Object { $_ }) }
     }
+    $OLD_BRANCH = 'v1.2.11'    # the last version before the 2.0 update, offered for languages that 2.0 lacks
 
-    # Languages of this script. The texts are in $TextFolder next to it, as <Id>.json. English is in the
-    # script itself. It is also used for texts that a file does not have.
-    $TextFolder = 'archolos-texts'
-    $ScriptLanguages = @(
-        [PSCustomObject]@{ Id = 'en'; Name = 'English'; OwnName = 'English' }
-        [PSCustomObject]@{ Id = 'pl'; Name = 'Polish'; OwnName = 'Polski' }
-        [PSCustomObject]@{ Id = 'de'; Name = 'German'; OwnName = 'Deutsch' }
+    # The GOG version. It has other files than the one from Steam, so Steam's list must never be used for
+    # it. GOG publishes a list for every version: first the versions, then data files named by their MD5.
+    $GOG_ID = '1565201708'
+    $GOG_BUILDS_URL = 'https://content-system.gog.com/products/' + $GOG_ID + '/os/windows/builds?generation=2'
+    $GOG_DATA_URL = 'https://gog-cdn-fastly.gog.com/content-system/v2/meta/'
+    # GOG only lists some versions. For the others, a check uses the list for the newest one. It has this mark
+    # in its first lines, and no files are moved with it. After so many days, the script gets it again.
+    $GOG_NEWEST_MARK = ', instead the newest version: '
+    $GOG_NEWEST_DAYS = 1
+    $GOG_LANGUAGES = [ordered]@{ 'pl-PL' = 'Polish'; 'en-US' = 'English'; 'de-DE' = 'German'; 'cs-CZ' = 'Czech'; 'hu-HU' = 'Hungarian' }
+    # What GOG Galaxy and GOG's installer add to the game folder. For the GOG version, these are exceptions.
+    $GOG_FILES = 'goggame-*', 'gog.ico', 'goglog.ini', 'support.ico', 'project.json', 'unins*', '*.lnk', '__redist\*', '__support\*'
+
+    # ==== Values: plugins, renderers and HRY's settings ====
+
+    # The DirectX 11 renderers to choose from. The first one is what HRY recommends. Always the newest
+    # release by date, also if it is marked as a test version, and only what is in its zip.
+    $RENDERERS = @(
+        [PSCustomObject]@{ Name = 'GD3D11-RB'; Repository = 'Rebrond/GD3D11-RB'; About = 'DirectX 11 renderer by Rebrond. The author says that AI tools helped to make the changes' }
+        [PSCustomObject]@{ Name = 'GD3D11-SaiyansKing'; Repository = 'SaiyansKing/GD3D11'; About = 'By SaiyansKing. GD3D11-RB is based on it' }
+        [PSCustomObject]@{ Name = 'GD3D11-kirides'; Repository = 'kirides/GD3D11'; About = 'By kirides. Since December 22, 2026, it has a workaround for a crash when saving in Archolos 2.0' }
+        [PSCustomObject]@{ Name = 'GD3D11-fyryNy'; Repository = 'fyryNy/GD3D11'; About = 'By fyryNy' }
     )
-    $SteamInfoUrl = 'https://api.steamcmd.net/v1/info/1467450'
+    $GITHUB_API_URL = 'https://api.github.com/repos/'
+    $SKIPPED_ZIPS = 'debug|spacer'    # zips of a release for developers, or for the world editor Spacer
 
-    # The list of Union plugins. It is kept next to this script, so that players do not load the
-    # Sefaris page. notes\scripts\update-plugins.ps1 updates it. Plugins with "recommended": true are
-    # listed last, next to the question. Use it only for plugins that were tested with Archolos.
-    $PluginFile = 'archolos-plugins.json'
+    # The only places in the game where plugins, renderers and tools may put files: these folders, and in Data
+    # these archives of the renderers and of GRawInput. So no download can replace an archive of the game.
+    $EXTRA_FOLDERS = 'Data\Plugins', 'System'
+    $EXTRA_ARCHIVES = '^Data\\(GD3D11[\w-]*|Union_Raw_Input)\.vdf\z'
 
-    # The DirectX 11 renderer. Always the latest release, and only what is in its zip.
-    $RendererName = 'GD3D11-RB'
-    $RendererUrl = 'https://api.github.com/repos/Rebrond/GD3D11-RB/releases/latest'
+    # HRY's settings: the same files that the config page of the website uses.
+    $CONFIG_URL = 'https://made-by-hry.github.io/Gothic-Stash/assets/sources/'
+
+    # The base settings: a safe starting point with a resolution of 1920x1080, which the player can change in
+    # the game. They replace these files as a whole. A file without its Section is damaged. $VARIANT_FILE has
+    # the values that depend on the language of the game.
+    $VARIANT_FILE = 'archolos_variants.json'
+    $BASE_CONFIGS = @(
+        [PSCustomObject]@{ Path = 'System\Gothic.ini'; File = 'archolos/system/gothic.ini'; Section = 'GAME' }
+        [PSCustomObject]@{ Path = 'System\SystemPack.ini'; File = 'archolos/system/systempack.ini'; Section = 'PARAMETERS' }
+        [PSCustomObject]@{ Path = 'System\GD3D11\UserSettings.ini'; File = 'archolos/system/GD3D11/UserSettings.ini'; Section = 'Display' }
+    )
+
+    # The settings for Union plugins. Each file is for one section of Gothic.ini. TurnOn is a setting that gets
+    # 1 instead of the 0 in the file, because picking zGamepad on the config page turns it on too.
+    $PLUGIN_CONFIGS = @(
+        [PSCustomObject]@{ Name = 'zUtilities'; File = 'archolos_plugins/zutilities.ini'; Section = 'ZUTILITIES' }
+        [PSCustomObject]@{ Name = 'Union_QuickLoot'; File = 'archolos_plugins/quickloot.ini'; Section = 'UNION_QUICKLOOT' }
+        [PSCustomObject]@{ Name = 'Union_MarvinHelper'; File = 'archolos_plugins/marvinhelper.ini'; Section = 'UNION_MARVINHELPER' }
+        [PSCustomObject]@{ Name = 'zGamePad'; File = 'archolos_plugins/zgamepad.ini'; Section = 'ZGAMEPAD'; TurnOn = 'Enabled' }
+    )
+
+    # ==== Values: the steps of the game's authors ====
 
     # All versions of the Visual C++ runtime in one package. -Steps can start it with admin rights, so it
     # is fixed to one version by the SHA-256 that its author and GitHub give. Change all three together.
-    $RuntimeUrl = 'https://github.com/abbodi1406/vcredist/releases/tag/v0.107.0'
-    $RuntimeFile = 'VisualCppRedist_AIO_x86_x64.exe'
-    $RuntimeSha256 = '1990ebb978d80b7a2abdd76fa6562f5969e39b775dc4a846ca9398a354d27b6b'
+    $RUNTIME_URL = 'https://github.com/abbodi1406/vcredist/releases/tag/v0.107.0'
+    $RUNTIME_FILE = 'VisualCppRedist_AIO_x86_x64.exe'
+    $RUNTIME_SHA256 = '1990ebb978d80b7a2abdd76fa6562f5969e39b775dc4a846ca9398a354d27b6b'
 
     # What the Union installer puts into the game. Archolos has its own files with all of these names,
     # so only their content shows whether someone installed Union over them.
-    $UnionFiles = 'Data\Union.vdf', 'System\msvcp100.dll', 'System\msvcr100.dll', 'System\Shw32.dll',
+    $UNION_FILES = 'Data\Union.vdf', 'System\msvcp100.dll', 'System\msvcr100.dll', 'System\Shw32.dll',
         'System\stdhost.exe', 'System\Union.patch', 'System\Vdfs32g.dll'
 
     # The game's program files, which -Steps offers to exclude in Windows Defender instead of the whole
     # folder. The plugins are part of Archolos: the game unpacks them to Data\$Templates$ when it starts. In
     # System they count only if Steam installed them there.
-    $ExcludedFiles = 'System\Gothic2.exe', 'System\KmLib.dll'
-    $ExcludedPlugins = 'GOTHICENGINEIMPROVELOADSPEED.DLL', 'ZCREDITS.DLL', 'ZLOCALIZEDLOGENTRIES.DLL', 'ZVIDEOSUBTITLES.DLL'
+    $EXCLUDED_FILES = 'System\Gothic2.exe', 'System\KmLib.dll'
+    $EXCLUDED_PLUGINS = 'GOTHICENGINEIMPROVELOADSPEED.DLL', 'ZCREDITS.DLL', 'ZLOCALIZEDLOGENTRIES.DLL', 'ZVIDEOSUBTITLES.DLL'
+    # In the log, followed by the path. Do not change it, or the script does not understand old logs any more.
+    $EXCLUDED_TEXT = 'OK: Excluded in Windows Defender: '
 
-    # The only places files are downloaded from. A download that is redirected elsewhere is refused.
-    $DownloadSources = @(
-        'https://storage.sefaris.eu/'
-        'https://github.com/'
+    # ==== Values: internet ====
+
+    # The only addresses that the script talks to. Invoke-Web refuses all others, also if a server sends the
+    # request on to one. Each has a slash at the end, or "https://github.com.example.org" would count as GitHub.
+    $WEB_SOURCES = @(
+        "$BASE_URL/"                                        # translations and list of plugins
+        $CONFIG_URL
+        'https://api.steamcmd.net/v1/info/'                 # current languages on Steam
+        'https://content-system.gog.com/products/'          # versions of the GOG version, and next its files
+        'https://gog-cdn-fastly.gog.com/content-system/'
+        'https://storage.sefaris.eu/'                       # plugins
+        'https://api.github.com/'                           # releases of renderers and tools
+        'https://github.com/'                               # plugins, renderers, tools and the runtime
         'https://objects.githubusercontent.com/'            # where GitHub keeps release files
         'https://release-assets.githubusercontent.com/'
     )
+    $WEB_TIMEOUT = 20    # seconds for lists and texts, and next for files
+    $DOWNLOAD_TIMEOUT = 120
+
+    # ==== Values: menu ====
 
     # The menu: option and text. Hints refer to the items by their position. Keep the first menu this short,
-    # everything else goes into the second one. RestoreSystem is only shown if there is a system.zip, so it
-    # has to be the last one.
-    $MenuItems = [ordered]@{
+    # everything else goes into the second one. Cleanup is only shown if there are unexpected files, and
+    # RestoreSystem if there is a system.zip. So they have to be the last ones, or the numbers would change.
+    $MENU_ITEMS = [ordered]@{
         Check             = 'Check the game files'
-        Cleanup           = 'Move unexpected files out of the game folder'
         Steps             = "Recommended setup from the game's authors, step by step"
-        RecommendedExtras = "HRY's recommended extras: plugins and DirectX 11 renderer"
+        RecommendedExtras = "HRY's recommended extras: plugins, DirectX 11 renderer and settings"
         More              = 'More options: languages, other plugins, uninstall'
+        Cleanup           = 'Move unexpected files out of the game folder'
     }
-    $MoreItems = [ordered]@{
+    $MORE_ITEMS = [ordered]@{
         Language        = 'Languages of the game, and how to switch'
         Plugins         = 'Install or update Union plugins'
-        Renderer        = 'Install or update the DirectX 11 renderer'
-        RendererPlugins = 'Install or update the DirectX 11 renderer, and choose from its optional plugins'
+        PluginConfig    = "HRY's settings for plugins, in Gothic.ini"
+        Renderer        = 'Install, update or change the DirectX 11 renderer'
+        RendererPlugins = 'Install or update GD3D11-RB, and choose from its optional plugins'
         Uninstall       = 'Remove plugins or the renderer'
         GameDir         = 'Choose another game folder'
         ScriptLanguage  = 'Language of this script'
         RestoreSystem   = 'Restore the System folder from your system.zip'
     }
 
-    $HelpText = @'
-Troubleshooting script for the Steam version of The Chronicles Of Myrtana: Archolos.
+    # ==== Help ====
+
+    $HELP_TEXT = @'
+Troubleshooting script for the Steam and GOG versions of The Chronicles Of Myrtana: Archolos.
 
 Without options, compares the game directory with the list of files it should have, then shows a
 menu with everything else. The check changes nothing, and it only compares names, not file
 contents. If the list is missing or was made for another game version or language, the script
-offers to build a matching one first. There is no menu if the input or output is redirected.
+first makes one from Steam's data on this PC. For the GOG version, it asks before it downloads the
+list from GOG. If GOG has none for the installed version, the check uses the one for the newest
+version, and no files are moved. There is no menu if the input or output is redirected.
 
 -Cleanup          Also moves every UNEXPECTED file out of the game directory, and the files the
                   game creates when it runs. Exceptions stay where they are.
@@ -182,35 +293,48 @@ offers to build a matching one first. There is no menu if the input or output is
 -Ignore <paths>   Exceptions: files that are not reported and not moved. Separate them with
                   commas and write them as in the report. * and ? are wildcards, and * also
                   matches subfolders. Saves and archives are always exceptions. The full list is
-                  $IgnoredWarnings, near the top of the script.
+                  $IGNORED_WARNINGS, near the top of the script.
 -Steps            The recommended setup from the game's authors, step by step. It says what it finds
-                  on this PC and offers to help. It changes nothing without a yes. The Windows
+                  on this PC and offers to help. It changes nothing without a yes. Before the steps
+                  that change the whole PC, it asks whether the game works already. The Windows
                   Defender exclusions and the Visual C++ runtime need admin rights. The authors
                   recommend a full reinstall, which you do yourself in Steam. As an alternative, the
                   script moves files that are not from Steam to the backup folder and lets Steam
                   verify the rest.
--RecommendedExtras [all]
-                  Installs or updates what HRY recommends for playing: the recommended Union plugins
-                  and the DirectX 11 renderer. They are not from the game's authors. Shows the list
-                  and asks for all, only the plugins or only the renderer. "all" skips the question.
+-RecommendedExtras [all or settings]
+                  Installs or updates what HRY recommends for playing: the recommended Union plugins,
+                  the DirectX 11 renderer and HRY's base settings. They are not from the game's
+                  authors. Shows the list and asks which of them. "all" and "settings" skip that.
+                  The base settings are a safe starting point with a resolution of 1920x1080. They
+                  replace Gothic.ini, SystemPack.ini and the renderer's UserSettings.ini. The script
+                  asks before that, and the old files go to the backup folder. Without them, it
+                  offers HRY's settings for the plugins and the renderer.
 -Language [name]  Shows which languages Steam has on which branch, and how to switch. Without a
                   name, shows the list and asks. Needs internet for current data.
--Plugins [names]  Installs or updates Union plugins from sefaris.eu, in Data\Plugins. Separate
-                  several names with commas. Without a name, shows a list to pick from, with the
+-Plugins [names]  Installs or updates Union plugins from sefaris.eu, in Data\Plugins, and the mouse tool
+                  GRawInput from GitHub. Separate several names with commas. Without a name, shows a list to pick from, with the
                   recommended ones at the end. The others were not tested with Archolos.
                   "recommended" or "rec" stands for all recommended ones.
--Renderer         Installs or updates the DirectX 11 renderer GD3D11-RB, latest release, without its
-                  optional plugins. Asks first. Add "none" to skip the question.
--RendererPlugins  The same, and lets you choose from the optional plugins. To skip the questions, add
-                  their names or "all".
+-PluginConfig [names]
+                  Puts HRY's settings for Union plugins into System\Gothic.ini. They are from HRY's website,
+                  for zUtilities, Union_QuickLoot, Union_MarvinHelper and zGamePad. Without a name, shows
+                  the list and asks. "all" stands for all installed ones. If your own settings are
+                  different, it shows them and asks before it replaces them.
+-Renderer [name]  Installs or updates a DirectX 11 renderer. Always the newest release, also if it is a
+                  test version. Without a name, shows the list and asks. HRY recommends RB. The others
+                  are SaiyansKing, kirides and fyryNy. Only one can be installed, so it replaces
+                  another one.
+-RendererPlugins [names]
+                  Installs or updates GD3D11-RB, and lets you choose from its optional plugins. To
+                  skip the questions, add their names, "all" or "none".
 -UnpackTo <path>  Together with -Renderer: only unpacks the renderer to a new folder in this one.
-                  The game is not changed.
+                  The game is not changed. Without a name, it is GD3D11-RB.
 -Uninstall <name> Removes extras that this script installed and puts back the files they replaced.
                   Separate several names with commas, or use "all".
--UpdateList       Rebuilds the list without asking or checking, from the depot manifests that
-                  Steam cached for the installed version and language.
+-UpdateList       Only makes the list again, from the depot manifests that Steam cached for the
+                  installed version and language. For the GOG version, downloads it from GOG.
 -GameDir <path>   Game directory. Default: the folder this script is in or the current folder,
-                  if the game is there, else the Steam install.
+                  if the game is there, else the Steam install, else the GOG install.
 -SteamDir <path>  Steam directory, if it is not found automatically.
 -ListFile <path>  List to use instead of archolos-files.txt in the data folder.
 -LogFile <path>   Log to use instead of ArcholosTroubleshooting.log in the data folder.
@@ -239,108 +363,140 @@ Examples:
     .\ArcholosTroubleshooting.ps1 -Language Spanish
     .\ArcholosTroubleshooting.ps1 -Plugins recommended
     .\ArcholosTroubleshooting.ps1 -Plugins zUtilities, Union_QuickLoot
+    .\ArcholosTroubleshooting.ps1 -PluginConfig all
     .\ArcholosTroubleshooting.ps1 -Renderer
+    .\ArcholosTroubleshooting.ps1 -Renderer SaiyansKing
     .\ArcholosTroubleshooting.ps1 -GameDir 'D:\SteamLibrary\steamapps\common\TheChroniclesOfMyrtana'
 '@
 
-    $ErrorActionPreference = 'Stop'
-    Set-StrictMode -Off    # a remote run would take it over from the user's session
-    $AppId = '1467450'
-    $InstallDirName = 'TheChroniclesOfMyrtana'
-    # Files that Archolos has and Gothic II does not. Two, so one missing file doesn't hide the game.
-    $GameMarkers = 'Data\KM_Scripts.mod', 'System\KmLib.dll'
-    $DataDir = if ($PSScriptRoot) { $PSScriptRoot } else { Join-Path $env:LOCALAPPDATA 'ArcholosTroubleshooting' }
-    $LogState = @{ Failed = $false }
-    $FileCount = @{ Unexpected = 0 }    # of the last check
-    if (-not $FromMenu) {
-        # Shared with the menu
-        $Asked = @{}    # game folders for which Save-SystemDir has asked
+    # ==== Options ====
+
+    # The options of the command line, under the names that the rest of the script uses. Options with one word
+    # need no line, because PowerShell ignores case: $CLEANUP is -Cleanup.
+    $GAME_DIR = $GameDir    # under "Start", it becomes the full path of the game that was found
+    $STEAM_DIR = $SteamDir
+    $LIST_FILE = $ListFile
+    $LOG_FILE = $LogFile
+    $SCRIPT_LANGUAGE = $ScriptLanguage
+    $UPDATE_LIST = $UpdateList
+    $RESTORE_SYSTEM = $RestoreSystem
+    $RECOMMENDED_EXTRAS = $RecommendedExtras
+    $PLUGIN_CONFIG = $PluginConfig
+    $RENDERER_PLUGINS = $RendererPlugins
+    $UNPACK_TO = $UnpackTo
+
+    # ==== State ====
+
+    # Set once under "Start"
+    $DATA_DIR = if ($PSScriptRoot) { $PSScriptRoot } else { Join-Path $env:LOCALAPPDATA 'ArcholosTroubleshooting' }
+    $DOWNLOAD_DIR = Join-Path ([IO.Path]::GetTempPath()) ('archolos-download-' + [guid]::NewGuid().ToString('N'))    # removed at the end
+    $BACKUP_DIR = ''        # a new folder for every run. It is only created when a file goes into it
+    $OPTIONS = @()          # the options of this run that do something, such as "-Cleanup"
+    $OPTION_WORDS = ''      # the words after an option, such as the names after -Plugins
+    $MENU = $false          # whether there is a menu, for hints that name its items
+    $EXIT_CODE = 2
+
+    # Tables, because functions change what is in them. "$script:" is not possible: with "irm <url> | iex",
+    # that would be the session of the user.
+    $LOG_STATE = @{ Failed = $false }
+    $WARNED = @{ Runtime = [version]'0.0' }    # the runtime that this run has warned about
+    if (-not $FROM_MENU) {
+        # These stay the same until the menu is closed
+        $FILE_COUNT = @{ Unexpected = 0; Created = 0 }    # of the last check. Created: by the game
+        $ASKED = @{}    # game folders for which Save-SystemDir has asked, or for which the list from GOG was refused
         # Texts: English text and translation. English: the other way round, with the values filled in.
-        $Speech = @{ Texts = New-Object Collections.Hashtable; English = New-Object Collections.Hashtable }
+        $SPEECH = @{ Lang = $null; Texts = New-Object Collections.Hashtable; English = New-Object Collections.Hashtable }
     }
-    $ExcludedText = 'OK: Excluded in Windows Defender: '    # in the log, followed by the path
 
     # ---- Language of this script ----
 
     # Returns the text in the player's language, with the values in place of {0}, {1} and so on. Spaces at
     # the start stay. Everything that a player can see has to go through this. English on purpose: the help,
     # errors in the use of options, details about damaged files, and lines that are only in the log.
-    # The self-test looks for T '...' in this file, so give the text as it is and not in a variable.
-    function T([string]$Text) {
+    # The self-test looks for Get-Text '...' in this file, so give the text as it is and not in a variable.
+    function Get-Text([string]$Text) {
         $key = $Text.TrimStart(' ')
         $english = $key
-        $local = [string]$Speech.Texts[$key]
+        $local = [string]$SPEECH.Texts[$key]
         if (-not $local) { $local = $key }
         if ($args.Count) {
             $english = $key -f @($args | ForEach-Object { Get-English "$_" })
             try { $local = $local -f $args } catch { $local = $english }
         }
-        $Speech.English[$local] = $english
+        $SPEECH.English[$local] = $english
         return $Text.Substring(0, $Text.Length - $key.Length) + $local
     }
 
-    # Returns the English version of a text from T. The log is in English, so that others can help with it,
-    # and so that Get-SeenExclusion finds its lines. Spaces and a number like "1. " may come before the
-    # text. Texts that are not from T stay as they are.
+    # Returns the English version of a text from Get-Text. The log is in English, so that others can help with
+    # it, and so that Get-SeenExclusion finds its lines. Spaces and a number like "1. " may come before the
+    # text. Texts that are not from Get-Text stay as they are.
     function Get-English([string]$Text) {
         foreach ($start in '', '^ +', '^ *\d+\. ') {
             $rest = $Text -replace $start
-            if ($Speech.English.ContainsKey($rest)) { return $Text.Substring(0, $Text.Length - $rest.Length) + $Speech.English[$rest] }
+            if ($SPEECH.English.ContainsKey($rest)) { return $Text.Substring(0, $Text.Length - $rest.Length) + $SPEECH.English[$rest] }
         }
         return $Text
     }
 
-    # Changes to one of the $ScriptLanguages. A file next to this script fits its version, so it is
+    # Changes to one of the $SCRIPT_LANGUAGES. A file next to this script fits its version, so it is
     # preferred to the hosted one.
     function Set-ScriptLanguage($Lang) {
         Add-LogLine "Language of this script: $($Lang.Name)"
-        $Speech.Lang = $Lang
-        $Speech.Texts = New-Object Collections.Hashtable
+        $SPEECH.Lang = $Lang
+        $SPEECH.Texts = New-Object Collections.Hashtable
         if ($Lang.Id -eq 'en') { return }
-        $file = "$TextFolder/$($Lang.Id).json"
+        $file = "$TEXT_FOLDER/$($Lang.Id).json"
         try {
             $path = if ($PSScriptRoot) { Join-Path $PSScriptRoot $file }
             if ($path -and (Test-Path -LiteralPath $path)) { $json = [IO.File]::ReadAllText($path) }
-            elseif ($BaseUrl) {
-                # Decoded here, because PowerShell takes UTF-8 for something else if the server does not name it
-                $json = [Text.Encoding]::UTF8.GetString((Invoke-Web { Invoke-WebRequest -Uri "$BaseUrl/$file" -UseBasicParsing -TimeoutSec 20 }).RawContentStream.ToArray())
-            }
+            elseif ($BASE_URL) { $json = Read-WebText "$BASE_URL/$file" }
             else { throw "$($file.Replace('/', '\')) is not next to the script." }
-            foreach ($text in ($json | ConvertFrom-Json).texts.PSObject.Properties) { $Speech.Texts[$text.Name] = $text.Value }
+            foreach ($text in ($json | ConvertFrom-Json).texts.PSObject.Properties) { $SPEECH.Texts[$text.Name] = $text.Value }
         }
         catch { Write-LogWarning "No $($Lang.Name) texts, so everything is in English. $($_.Exception.Message)" }
     }
 
-    # Guesses the player's language. Returns the Lang, and the Reason for the menu.
-    function Get-LanguageGuess {
-        $dir = try { Resolve-GameDir } catch { }
-        $name = (Get-SteamChoice $dir).Language
-        $lang = $ScriptLanguages | Where-Object { $_.Name -eq $name }
-        if ($lang) { return @{ Lang = $lang; Reason = 'recommended, because your game is in this language' } }
+    # Returns the one of the $SCRIPT_LANGUAGES that the game is in, or nothing.
+    function Get-GameLanguage([string]$Dir) {
+        $name = if (Test-GogGame $Dir) { (Get-GogInfo $Dir).Language } else { (Get-SteamChoice $Dir).Language }
+        return $SCRIPT_LANGUAGES | Where-Object { $_.Name -eq $name }
+    }
+
+    # Sets the language of this script: the one from -ScriptLanguage, else the one of the game, else the one of
+    # Windows, else English. If there is a menu, the player can then pick another one.
+    function Initialize-ScriptLanguage {
+        if ($SCRIPT_LANGUAGE) { Set-ScriptLanguage (Resolve-Language $SCRIPT_LANGUAGE $SCRIPT_LANGUAGES); return }
+        $ofGame = Get-GameLanguage $(try { Resolve-GameDir } catch { })    # the game may not be installed yet
         $id = (Get-UICulture).TwoLetterISOLanguageName
-        $lang = $ScriptLanguages | Where-Object { $_.Id -eq $id }
-        if ($lang) { return @{ Lang = $lang; Reason = 'recommended, because your Windows is in this language' } }
-        return @{ Lang = $ScriptLanguages[0] }
+        $ofWindows = $SCRIPT_LANGUAGES | Where-Object { $_.Id -eq $id }
+        Set-ScriptLanguage $(if ($ofGame) { $ofGame } elseif ($ofWindows) { $ofWindows } else { $SCRIPT_LANGUAGES[0] })
+        if (-not $MENU) { return }
+        # Only now, because this text is in the language that was just set
+        $reason = if ($ofGame) { Get-Text 'recommended, because your game is in this language' } elseif ($ofWindows) { Get-Text 'recommended, because your Windows is in this language' }
+        Select-ScriptLanguage $reason
+        Write-Host ''
     }
 
     # Lets the player pick the language of this script. The current one comes first, and Enter keeps it.
     function Select-ScriptLanguage([string]$Reason) {
-        $list = @($Speech.Lang) + @($ScriptLanguages | Where-Object { $_.Id -ne $Speech.Lang.Id })
-        Write-Host "`n$(T 'Language of this script'):"
+        $list = @($SPEECH.Lang) + @($SCRIPT_LANGUAGES | Where-Object { $_.Id -ne $SPEECH.Lang.Id })
+        Write-Host "`n$(Get-Text 'Language of this script'):"
         for ($i = 0; $i -lt $list.Count; $i++) {
-            Write-Host "  $($i + 1). $($list[$i].OwnName)$(if ($Reason -and $i -eq 0) { " ($(T $Reason))" })"
+            Write-Host "  $($i + 1). $($list[$i].OwnName)$(if ($Reason -and $i -eq 0) { " ($Reason)" })"
         }
-        $number = Read-Choice (T 'Number, or Enter for 1') $list.Count
+        $number = Read-Choice (Get-Text 'Number, or Enter for 1') $list.Count
         if ($number -gt 1) { Set-ScriptLanguage $list[$number - 1] }
     }
 
+    # ---- Screen, log and questions ----
+
     # Adds a line to the log, in English. A log that can't be written gives one warning and doesn't stop the run.
     function Add-LogLine([string]$Text) {
-        if ($LogState.Failed) { return }
-        try { [IO.File]::AppendAllText($LogFile, "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')  $(Get-English $Text)`r`n") }
+        if ($LOG_STATE.Failed) { return }
+        try { [IO.File]::AppendAllText($LOG_FILE, "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')  $(Get-English $Text)`r`n") }
         catch {
-            $LogState.Failed = $true
-            Write-Warning (T 'Could not write the log: {0}' $_.Exception.Message)
+            $LOG_STATE.Failed = $true
+            Write-Warning (Get-Text 'Could not write the log: {0}' $_.Exception.Message)
         }
     }
 
@@ -356,21 +512,71 @@ Examples:
         Add-LogLine "WARNING: $(Get-English $Text)"
     }
 
+    function Write-ReadWarning([string]$Path, $ErrorRecord) {
+        Write-LogWarning (Get-Text 'Could not read {0}. A program is using it, or an antivirus blocks it: {1}' $Path ($ErrorRecord.Exception.GetBaseException().Message))
+    }
+
+    # Results of a step or a check
+    function Write-Good([string]$Text) { Write-Log (Get-Text '   OK: {0}' $Text) -ForegroundColor Green }
+    function Write-Bad([string]$Text) { Write-Log (Get-Text '   PROBLEM: {0}' $Text) -ForegroundColor Yellow }
+
+    # Points to another option: its numbers if there is a menu, else the command. The text ends before "run:".
+    function Write-Hint([string]$Text, [string]$Option) {
+        if ($MENU) {
+            $name = $Option.Split(' ')[0]
+            $number = [array]::IndexOf(@($MENU_ITEMS.Keys), $(if ($MORE_ITEMS.Contains($name)) { 'More' } else { $name })) + 1
+            if ($MORE_ITEMS.Contains($name)) { Write-Log (Get-Text '{0} choose {1} in the menu, then {2}.' $Text $number ([array]::IndexOf(@($MORE_ITEMS.Keys), $name) + 1)) -ForegroundColor Cyan }
+            else { Write-Log (Get-Text '{0} choose {1} in the menu.' $Text $number) -ForegroundColor Cyan }
+            return
+        }
+        Write-Log (Get-Text '{0} run:' $Text)
+        Write-Log "    $(Get-RunCommand "-$Option")" -ForegroundColor Cyan
+    }
+
     # Returns the command that runs this script again with the given options. The paths and exceptions
     # of this run are repeated, so the next run can't act on another folder or move an exception.
-    function Get-RunCommand([string]$Options) {
+    function Get-RunCommand([string]$OptionText) {
         $command = if ($PSCommandPath) { "& $(ConvertTo-Quoted $PSCommandPath)" }
-        elseif ($ScriptUrl) { "& ([scriptblock]::Create((irm $ScriptUrl)))" }
-        else { T 'Run the script again with these options:' }
+        elseif ($SCRIPT_URL) { "& ([scriptblock]::Create((irm $SCRIPT_URL)))" }
+        else { Get-Text 'Run the script again with these options:' }
         foreach ($name in 'GameDir', 'SteamDir', 'ListFile', 'LogFile', 'ScriptLanguage') {
-            if ($Given[$name]) { $Options += " -$name $(ConvertTo-Quoted $Given[$name])" }
+            $value = Get-Variable $name -ValueOnly    # as the user has typed it, and not $GAME_DIR and so on
+            if ($value) { $OptionText += " -$name $(ConvertTo-Quoted $value)" }
         }
-        if ($Ignore) { $Options += ' -Ignore ' + (($Ignore | ForEach-Object { ConvertTo-Quoted $_ }) -join ', ') }
-        return "$command $Options"
+        if ($IGNORE) { $OptionText += ' -Ignore ' + (($IGNORE | ForEach-Object { ConvertTo-Quoted $_ }) -join ', ') }
+        return "$command $OptionText"
     }
 
     # PowerShell also accepts curly quotes as quotes, so replacing ' alone is not enough
     function ConvertTo-Quoted([string]$Text) { return "'" + [Management.Automation.Language.CodeGeneration]::EscapeSingleQuotedStringContent($Text) + "'" }
+
+    # Returns what the user types, or nothing with powershell -NonInteractive.
+    function Read-Answer([string]$Question) {
+        try { return [string](Read-Host $Question) } catch { return }
+    }
+
+    # Asks until the answer is a number from the list. Returns 0 for Enter or no.
+    function Read-Choice([string]$Question, [int]$Count) {
+        while ($true) {
+            $answer = "$(Read-Answer $Question)".Trim()
+            if (-not $answer -or $answer -match '^n\p{L}*$') { return 0 }
+            if ($answer -match '^[1-9]\d?$' -and [int]$answer -le $Count) { return [int]$answer }
+            Write-Host (Get-Text 'Not in the list: {0}' $answer) -ForegroundColor Yellow
+        }
+    }
+
+    # Enter means the default. Yes needs someone at the keyboard, not just the end of piped input.
+    # The first letter of "yes" in the player's language counts, and y always does.
+    function Read-YesNo([string]$Question, [switch]$DefaultYes) {
+        $y = (Get-Text 'y/n').Split('/')[0]
+        $choices = if ($DefaultYes) { "[$($y.ToUpper())/n]" } else { "[$y/N]" }
+        $answer = Read-Answer "$Question $choices"
+        $yes = ($answer -match '^\s*(\p{L})' -and $Matches[1] -in 'y', $y) -or ($DefaultYes -and $null -ne $answer -and -not $answer.Trim() -and -not [Console]::IsInputRedirected)
+        Add-LogLine "$(Get-English $Question) $(if ($yes) { 'yes' } else { 'no' })"
+        return $yes
+    }
+
+    # ---- Other programs ----
 
     # Opens a page in Steam or in Windows Security. Or starts a program with admin rights, for which Windows
     # asks the user, then waits and returns the exit code. Nothing else in this script may start a program:
@@ -378,26 +584,44 @@ Examples:
     function Start-Program([string]$File, [string]$Arguments, [switch]$Admin) {
         if (-not $Admin) { Start-Process $File; return }
         try { return (Start-Process $File $Arguments -Verb RunAs -Wait -PassThru).ExitCode }
-        catch { throw (T 'It was not started with admin rights: {0}' $_.Exception.Message) }
+        catch { throw (Get-Text 'It was not started with admin rights: {0}' $_.Exception.Message) }
     }
 
-    # Points to another option: its numbers if there is a menu, else the command. The text ends before "run:".
-    function Write-Hint([string]$Text, [string]$Option) {
-        if ($Menu) {
-            $name = $Option.Split(' ')[0]
-            $number = [array]::IndexOf(@($MenuItems.Keys), $(if ($MoreItems.Contains($name)) { 'More' } else { $name })) + 1
-            if ($MoreItems.Contains($name)) { Write-Log (T '{0} choose {1} in the menu, then {2}.' $Text $number ([array]::IndexOf(@($MoreItems.Keys), $name) + 1)) -ForegroundColor Cyan }
-            else { Write-Log (T '{0} choose {1} in the menu.' $Text $number) -ForegroundColor Cyan }
-            return
+    function Assert-GameClosed {
+        if (Get-Process -Name 'Gothic2' -ErrorAction SilentlyContinue) { throw (Get-Text 'Gothic2.exe is running. Close the game and try again. Nothing was changed.') }
+    }
+
+    # ---- The game folder, from Steam or GOG ----
+
+    # Returns the full path of the game directory. It has to exist.
+    function Resolve-GameDir {
+        $dir = if ($GAME_DIR) { $PSCmdlet.GetUnresolvedProviderPathFromPSPath($GAME_DIR) } else { Find-GameDir }
+        if (-not (Test-Path -LiteralPath $dir -PathType Container)) { throw (Get-Text 'Game directory not found: {0}' $dir) }
+        return (Get-Item -LiteralPath $dir -Force).FullName.TrimEnd('\')
+    }
+
+    function Find-GameDir {
+        foreach ($dir in $PSScriptRoot, (Get-Location -PSProvider FileSystem).ProviderPath) {
+            if (-not $dir) { continue }
+            foreach ($marker in $GAME_MARKERS) {
+                if (Test-Path -LiteralPath (Join-Path $dir $marker)) { return $dir }
+            }
         }
-        Write-Log (T '{0} run:' $Text)
-        Write-Log "    $(Get-RunCommand "-$Option")" -ForegroundColor Cyan
+        # A player with the GOG version may not have Steam
+        $steam = try { Get-SteamLibrary | Where-Object { Test-Path -LiteralPath "$_\steamapps\appmanifest_$APP_ID.acf" } | Select-Object -First 1 } catch { }
+        if ($steam) { $steam = "$steam\steamapps\common\$INSTALL_DIR_NAME" }
+        if ($steam -and (Test-Path -LiteralPath $steam)) { return $steam }
+        $gog = Get-GogDir
+        if ($gog) { return $gog }
+        if ($steam) { return $steam }    # for the error message
+        if ($MENU) { throw (Get-Text 'Archolos was not found, neither from Steam nor from GOG. Choose the game folder in the menu, under More options.') }
+        throw (Get-Text 'Archolos was not found, neither from Steam nor from GOG. Pass -GameDir.')
     }
 
     function Get-SteamDir {
-        if ($SteamDir) { return $SteamDir }
+        if ($STEAM_DIR) { return $STEAM_DIR }
         $key = Get-ItemProperty 'HKCU:\Software\Valve\Steam' -ErrorAction SilentlyContinue
-        if (-not $key.SteamPath) { throw (T 'Steam was not found in the registry. Pass -SteamDir.') }
+        if (-not $key.SteamPath) { throw (Get-Text 'Steam was not found in the registry. Pass -SteamDir.') }
         return $key.SteamPath.Replace('/', '\')
     }
 
@@ -411,35 +635,43 @@ Examples:
         return $libraries
     }
 
-    function Find-GameDir {
-        foreach ($dir in $PSScriptRoot, (Get-Location -PSProvider FileSystem).ProviderPath) {
-            if (-not $dir) { continue }
-            foreach ($marker in $GameMarkers) {
-                if (Test-Path -LiteralPath (Join-Path $dir $marker)) { return $dir }
-            }
+    # Returns the folder of the GOG version, or nothing.
+    function Get-GogDir {
+        foreach ($node in 'WOW6432Node\', '') {
+            $path = (Get-ItemProperty "HKLM:\SOFTWARE\${node}GOG.com\Games\$GOG_ID" -ErrorAction SilentlyContinue).path
+            if ($path -and (Test-Path -LiteralPath $path)) { return $path }
         }
-        foreach ($library in (Get-SteamLibrary)) {
-            if (Test-Path -LiteralPath "$library\steamapps\appmanifest_$AppId.acf") {
-                return "$library\steamapps\common\$InstallDirName"
-            }
-        }
-        if ($Menu) { throw (T 'Archolos was not found in any Steam library. Choose the game folder in the menu, under More options.') }
-        throw (T 'Archolos was not found in any Steam library. Pass -GameDir.')
     }
 
-    # Returns the full path of the game directory. It has to exist.
-    function Resolve-GameDir {
-        $dir = if ($GameDir) { $PSCmdlet.GetUnresolvedProviderPathFromPSPath($GameDir) } else { Find-GameDir }
-        if (-not (Test-Path -LiteralPath $dir -PathType Container)) { throw (T 'Game directory not found: {0}' $dir) }
-        return (Get-Item -LiteralPath $dir -Force).FullName.TrimEnd('\')
+    # Returns whether this folder has the GOG version.
+    function Test-GogGame([string]$Dir) {
+        if (-not $Dir) { return $false }
+        return (Test-Path -LiteralPath (Join-Path $Dir "goggame-$GOG_ID.info")) -or
+            ((Test-Path -LiteralPath (Join-Path $Dir 'System\KmGog.dll')) -and -not (Test-Path -LiteralPath (Join-Path $Dir 'System\KmSteam.dll')))
     }
 
-    # Returns the text of Steam's file about the installed game, or nothing if there is none.
+    # Returns what GOG's files in the game folder say about the installation: Build, Products, Codes of the
+    # languages, and the Language by name. What they do not say is empty.
+    function Get-GogInfo([string]$Dir) {
+        $products = @(Get-ChildItem -LiteralPath $Dir -Filter 'goggame-*.info' -File | ForEach-Object { if ($_.Name -match '^goggame-(\d{1,20})\.info\z') { $Matches[1] } })
+        $info = [PSCustomObject]@{ Build = ''; Products = @(@($GOG_ID) + $products | Sort-Object -Unique); Codes = @(); Language = '' }
+        # Some versions of GOG Galaxy have the build in a second file
+        foreach ($file in "goggame-$GOG_ID.info", "goggame-$GOG_ID.id") {
+            try { $json = [IO.File]::ReadAllText((Join-Path $Dir $file)) | ConvertFrom-Json } catch { continue }
+            if (-not $info.Build -and "$($json.buildId)" -match '^\d{1,30}\z') { $info.Build = "$($json.buildId)" }
+            if (-not $info.Codes) { $info.Codes = @($json.languages | Where-Object { $_ -match '^[a-z]{2}(-[A-Z]{2})?\z' }) }
+        }
+        if ($info.Codes) { $info.Language = [string]($GOG_LANGUAGES.Keys | Where-Object { $_ -like "$($info.Codes[0])*" } | Select-Object -First 1 | ForEach-Object { $GOG_LANGUAGES[$_] }) }
+        return $info
+    }
+
+    # Returns the text of Steam's file about the installed game, or nothing if there is none. The GOG version
+    # can be in the folder of a Steam library, and then this file is not about it.
     function Read-SteamAppFile([string]$Dir) {
-        if (-not $Dir) { return }
+        if (-not $Dir -or (Test-GogGame $Dir)) { return }
         $steamapps = Split-Path (Split-Path $Dir -Parent) -Parent
         if (-not $steamapps) { return }
-        $acf = Join-Path $steamapps "appmanifest_$AppId.acf"
+        $acf = Join-Path $steamapps "appmanifest_$APP_ID.acf"
         if (Test-Path -LiteralPath $acf) { Get-Content -LiteralPath $acf -Raw -Encoding UTF8 }
     }
 
@@ -466,90 +698,98 @@ Examples:
         }
         if (-not $choice.Language) {
             $depots = @(Get-InstalledDepot $Dir | Where-Object { $_.Size -ne '0' } | ForEach-Object { $_.Id })
-            $choice.Language = [string]($Languages | Where-Object { $_.Depot -in $depots } | Select-Object -First 1).Id
+            $choice.Language = [string]($GAME_LANGUAGES | Where-Object { $_.Depot -in $depots } | Select-Object -First 1).Id
         }
         return $choice
     }
 
     function Get-BranchName([string]$Branch) {
-        if ($Branch -eq 'public') { return T 'base branch' }
-        return T '"{0}" branch' $Branch
+        if ($Branch -eq 'public') { return Get-Text 'base branch' }
+        return Get-Text '"{0}" branch' $Branch
     }
 
     # Returns the language Steam is set to and whether the installed game has files for it, or nothing
     # if the language is unknown. Works offline.
     function Get-LanguageState {
-        $choice = Get-SteamChoice $GameDir
-        $lang = $Languages | Where-Object { $_.Id -eq $choice.Language }
+        $choice = Get-SteamChoice $GAME_DIR
+        $lang = $GAME_LANGUAGES | Where-Object { $_.Id -eq $choice.Language }
         if (-not $lang) { return }
-        $depot = Get-InstalledDepot $GameDir | Where-Object { $_.Id -eq $lang.Depot -and $_.Size -ne '0' }
-        return [PSCustomObject]@{ Name = T $lang.Name; Branch = Get-BranchName $choice.Branch; HasFiles = [bool]$depot }
+        $depot = Get-InstalledDepot $GAME_DIR | Where-Object { $_.Id -eq $lang.Depot -and $_.Size -ne '0' }
+        return [PSCustomObject]@{ Name = Get-Text $lang.Name; Branch = Get-BranchName $choice.Branch; HasFiles = [bool]$depot }
     }
 
-    function Show-LanguageWarning {
-        $state = Get-LanguageState
-        if (-not $state -or $state.HasFiles) { return }
-        Write-LogWarning (T 'Steam is set to {0}, but the {1} has no files for it.' $state.Name $state.Branch)
-        Write-Hint (T 'For the ways to fix this,') 'Language'
+    # Returns how to get the original game files back.
+    function Get-VerifyText {
+        if (Test-GogGame $GAME_DIR) { return Get-Text 'In GOG Galaxy, open the game > button next to Play > Manage installation > Verify / Repair. Without GOG Galaxy, run the installer from GOG again.' }
+        return Get-Text 'In Steam, right-click the game > Properties > Installed Files > Verify integrity of game files.'
     }
 
-    # Runs a web request. If Windows does not pick the TLS version by itself, only TLS 1.2 is allowed: old
-    # settings may leave it out, or allow versions that are no longer safe.
-    function Invoke-Web([scriptblock]$Request) {
+    # ---- Internet ----
+
+    function Assert-WebSource([string]$Url) {
+        foreach ($source in $WEB_SOURCES) {
+            if (([Uri]$Url).AbsoluteUri.StartsWith($source, [StringComparison]::OrdinalIgnoreCase)) { return }
+        }
+        throw (Get-Text 'Refused to download from an unknown address: {0}' $Url)
+    }
+
+    # Sends a request and returns the response. With a File, saves the answer there. All requests come through
+    # here, so that only $WEB_SOURCES are possible and the log has every address.
+    function Invoke-Web([string]$Url, [string]$File) {
+        Assert-WebSource $Url
+        Add-LogLine "ONLINE     $Url"
+        $request = @{ Uri = $Url; UseBasicParsing = $true; TimeoutSec = $WEB_TIMEOUT }
+        if ($File) { $request.OutFile = $File; $request.PassThru = $true; $request.TimeoutSec = $DOWNLOAD_TIMEOUT }
         $ProgressPreference = 'SilentlyContinue'    # the progress bar makes downloads very slow
         $protocol = [Net.ServicePointManager]::SecurityProtocol
         try {
-            # 0 means that Windows picks by itself
+            # If Windows does not pick the TLS version by itself (0), only TLS 1.2 is allowed: old settings may
+            # leave it out, or allow versions that are no longer safe.
             if ([int]$protocol -ne 0) { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 }
-            return & $Request
+            $response = Invoke-WebRequest @request
         }
-        catch [Net.WebException] {
-            if ($_.Exception.Status -notin 'ConnectFailure', 'NameResolutionFailure', 'Timeout') { throw }
-            throw (T '{0}. Check your connection, and whether a firewall blocks PowerShell.' ($_.Exception.Message.TrimEnd('.')))
+        catch {
+            $reason = $_.Exception.Message
+            if ($_.Exception.Status -in 'ConnectFailure', 'NameResolutionFailure', 'Timeout') { $reason = Get-Text '{0}. Check your connection, and whether a firewall blocks PowerShell.' ($reason.TrimEnd('.')) }
+            if ($File) { $reason = Get-Text 'Could not download {0}: {1}' $Url $reason }
+            throw $reason
         }
         finally { [Net.ServicePointManager]::SecurityProtocol = $protocol }
+        # GitHub sends its files from another address. What follows the "?" in it is a key, so it is left out.
+        $size = if ($File) { (Get-Item -LiteralPath $File).Length } else { $response.RawContentLength }
+        Add-LogLine "RECEIVED   $size bytes from $($response.BaseResponse.ResponseUri.GetLeftPart('Path'))"
+        Assert-WebSource $response.BaseResponse.ResponseUri.AbsoluteUri
+        return $response
     }
 
-    function Get-WebJson([string]$Url) {
-        Invoke-Web { Invoke-RestMethod -Uri $Url -UseBasicParsing -TimeoutSec 20 }
-    }
+    # Returns the text at this address. It is decoded here, because PowerShell takes UTF-8 for something else
+    # if the server does not name it. Some editors put a BOM in front, which is no part of the text.
+    function Read-WebText([string]$Url) { return [Text.Encoding]::UTF8.GetString((Invoke-Web $Url).RawContentStream.ToArray()).TrimStart([char]0xFEFF) }
 
-    function Assert-DownloadSource([string]$Url) {
-        foreach ($source in $DownloadSources) {
-            if (([Uri]$Url).AbsoluteUri.StartsWith($source, [StringComparison]::OrdinalIgnoreCase)) { return }
-        }
-        throw (T 'Refused to download from an unknown address: {0}' $Url)
-    }
-
-    # Downloads a file to the temporary download folder and returns its path. Checks that it is
-    # complete, where it came from and, if given, its SHA-256.
+    # Downloads a file to the temporary download folder and returns its path. Checks that it is complete and,
+    # if given, its SHA-256.
     function Save-WebFile([string]$Url, [string]$FileName, [string]$Sha256) {
-        Assert-DownloadSource $Url
-        $path = Join-Path $DownloadDir ([IO.Path]::GetFileName($FileName))
-        [void][IO.Directory]::CreateDirectory($DownloadDir)
-        try { $response = (Invoke-Web { Invoke-WebRequest -Uri $Url -OutFile $path -PassThru -UseBasicParsing -TimeoutSec 120 }).BaseResponse }
-        catch { throw (T 'Could not download {0}: {1}' $Url $_.Exception.Message) }
-        Assert-DownloadSource $response.ResponseUri.AbsoluteUri
-        if ($response.ContentLength -ge 0 -and (Get-Item -LiteralPath $path).Length -ne $response.ContentLength) {
-            throw (T 'The download is incomplete: {0}' $Url)
-        }
-        if ($Sha256) { Assert-Sha256 $path $Sha256 $Url }
+        $path = Join-Path $DOWNLOAD_DIR ([IO.Path]::GetFileName($FileName))
+        [void][IO.Directory]::CreateDirectory($DOWNLOAD_DIR)
+        $length = (Invoke-Web $Url $path).BaseResponse.ContentLength    # -1 if the server does not say it
+        if ($length -ge 0 -and (Get-Item -LiteralPath $path).Length -ne $length) { throw (Get-Text 'The download is incomplete: {0}' $Url) }
+        if ($Sha256) { Assert-Hash $path $Sha256 $Url }
         return $path
     }
 
-    function Assert-Sha256([string]$Path, [string]$Sha256, [string]$Url) {
-        if ((Get-Sha256 $Path) -ne $Sha256) { throw (T 'The download is damaged or was changed (its SHA-256 does not match): {0}' $Url) }
-    }
-
     # Get-FileHash returns nothing with -WhatIf
-    function Get-Sha([string]$Path, [string]$Algorithm) {
-        $sha = [Security.Cryptography.HashAlgorithm]::Create($Algorithm)
+    function Get-Hash([string]$Path, [string]$Algorithm = 'SHA256') {
+        $hasher = [Security.Cryptography.HashAlgorithm]::Create($Algorithm)
         $stream = [IO.File]::OpenRead($Path)
-        try { return [BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-', '') }
-        finally { $stream.Dispose(); $sha.Dispose() }
+        try { return [BitConverter]::ToString($hasher.ComputeHash($stream)).Replace('-', '') }
+        finally { $stream.Dispose(); $hasher.Dispose() }
     }
 
-    function Get-Sha256([string]$Path) { Get-Sha $Path 'SHA256' }
+    function Assert-Hash([string]$Path, [string]$Expected, [string]$Url, [string]$Algorithm = 'SHA256') {
+        if ((Get-Hash $Path $Algorithm) -ne $Expected) { throw (Get-Text 'The download is damaged or was changed (its checksum does not match): {0}' $Url) }
+    }
+
+    # ---- Gothic archives ----
 
     # Gothic archives have a 256 byte comment, then this signature. An error page does not.
     function Assert-Vdf([string]$Path) {
@@ -600,28 +840,40 @@ Examples:
         return 'changed'
     }
 
+    # Returns the DLLs in the game's own archives, with the archive each one is in.
+    function Get-GameDll {
+        $dlls = @{}
+        foreach ($file in (Get-ChildItem -LiteralPath (Join-Path $GAME_DIR 'Data') -File | Where-Object { $_.Extension -in '.mod', '.vdf' })) {
+            # An unreadable archive only means that there is no warning about it
+            try { foreach ($dll in (Read-VdfDll $file.FullName)) { $dlls[$dll.Name] = $file.Name } } catch { continue }
+        }
+        return $dlls
+    }
+
     # ---- Extras: plugins and the renderer, recorded in a file in the game directory ----
 
-    function Get-ExtrasPath { Join-Path $GameDir 'archolos-troubleshooting.json' }
-
-    # Returns the cleaned up relative path. Extras may only have files in these two folders.
+    # Returns the cleaned up relative path of a file of an extra. Refuses all places that are not in
+    # $EXTRA_FOLDERS or $EXTRA_ARCHIVES.
     function Resolve-ExtraPath([string]$RelativePath) {
-        $full = [IO.Path]::GetFullPath((Join-Path $GameDir $RelativePath))
-        foreach ($folder in 'Data\Plugins', 'System') {
-            if ($full.StartsWith("$GameDir\$folder\", [StringComparison]::OrdinalIgnoreCase)) { return $full.Substring($GameDir.Length + 1) }
+        $full = [IO.Path]::GetFullPath((Join-Path $GAME_DIR $RelativePath))
+        if ($full.StartsWith("$GAME_DIR\", [StringComparison]::OrdinalIgnoreCase)) {
+            $path = $full.Substring($GAME_DIR.Length + 1)
+            if ($path -match $EXTRA_ARCHIVES) { return $path }
+            foreach ($folder in $EXTRA_FOLDERS) { if ($path.StartsWith("$folder\", [StringComparison]::OrdinalIgnoreCase)) { return $path } }
         }
-        throw "a file is outside Data\Plugins and System: $RelativePath"
+        throw "a file is outside $($EXTRA_FOLDERS -join ' and '): $RelativePath"
     }
 
     # Returns the installed extras: Name, Source, Version, Installed, Files (Path, Sha256, Original).
     # Original is the backup of the file that was replaced, relative to "<game directory>_removed".
     function Get-Extra {
-        $path = Get-ExtrasPath
+        $path = Join-Path $GAME_DIR $RECORD_FILE
         if (-not (Test-Path -LiteralPath $path)) { return }
         try {
             $extras = @((Get-Content -LiteralPath $path -Raw -Encoding UTF8 | ConvertFrom-Json).extras)
             foreach ($extra in $extras) {
-                if (-not $extra.Name -or -not $extra.Files) { throw 'an entry is incomplete' }
+                # The name can be a part of a command that the script shows, so it must not have quotes or spaces
+                if ($extra.Name -notmatch '^[\w.-]+\z' -or -not $extra.Files) { throw 'an entry is incomplete' }
                 foreach ($file in $extra.Files) {
                     [void](Resolve-ExtraPath $file.Path)
                     if ("$($file.Original)" -split '[\\/]' -contains '..') { throw "a backup is outside the backup folder: $($file.Original)" }
@@ -629,12 +881,12 @@ Examples:
             }
         }
         # Going on without it would make cleanup move the extras out
-        catch { throw (T '{0} is damaged ({1}). It lists the extras this script installed. Delete it to continue without them.' $path $_.Exception.Message) }
+        catch { throw (Get-Text '{0} is damaged ({1}). It lists the extras this script installed. Delete it to continue without them.' $path $_.Exception.Message) }
         return $extras
     }
 
     function Save-Extra($Extras) {
-        $path = Get-ExtrasPath
+        $path = Join-Path $GAME_DIR $RECORD_FILE
         $Extras = @($Extras | Where-Object { $_ })
         if ($Extras.Count -eq 0) {
             if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Force }
@@ -653,57 +905,58 @@ Examples:
         $extra = Get-Extra | Where-Object { $_.Name -eq $Name }
         if (-not $extra -or ($extra.Files | Where-Object { $_.Path -notin @($Items).Path })) { return $false }
         foreach ($item in $Items) {
-            $target = Join-Path $GameDir $item.Path
+            $target = Join-Path $GAME_DIR $item.Path
             if (-not (Test-Path -LiteralPath $target)) { return $false }
-            if (-not $item.Keep -and (Get-Sha256 $target) -ne (Get-Sha256 $item.Source)) { return $false }
+            if (-not $item.Keep -and (Get-Hash $target) -ne (Get-Hash $item.Source)) { return $false }
         }
         return $true
     }
 
     # Installs files as one extra. Items have a Path relative to the game directory and a Source file.
     # Items with Keep are settings, which are left alone if the user has changed them.
-    # Either all files are installed, or everything is put back as it was.
-    function Install-Extra([string]$Name, [string]$Source, [string]$Version, $Items) {
+    # Either all files are installed, or everything is put back as it was. That also goes for the extra with
+    # the name in Replaces, which is treated like an older version of this one.
+    function Install-Extra([string]$Name, [string]$Source, [string]$Version, $Items, [string]$Replaces) {
         $Items = @($Items)
         if ($Items.Count -eq 0) { throw "$Name has no files to install." }
         foreach ($item in $Items) {
-            try { $item.Path = Resolve-ExtraPath $item.Path } catch { throw (T '{0} was not installed: {1}' $Name $_.Exception.Message) }
+            try { $item.Path = Resolve-ExtraPath $item.Path } catch { throw (Get-Text '{0} was not installed: {1}' $Name $_.Exception.Message) }
         }
         if (@($Items.Path | Sort-Object -Unique).Count -ne $Items.Count) { throw "$Name was not installed: it has two files with the same path." }
         $extras = @(Get-Extra)
-        $old = $extras | Where-Object { $_.Name -eq $Name }
-        $others = @($extras | Where-Object { $_.Name -ne $Name })
+        $old = $extras | Where-Object { $_.Name -in $Name, $Replaces }
+        $others = @($extras | Where-Object { $_.Name -notin $Name, $Replaces })
         foreach ($other in $others) {
             $shared = @($other.Files | Where-Object { $_.Path -in $Items.Path })
-            if ($shared) { throw (T '{0} and {1} both contain {2}. Uninstall {3} first.' $Name $other.Name ($shared[0].Path) $other.Name) }
+            if ($shared) { throw (Get-Text '{0} and {1} both contain {2}. Uninstall {3} first.' $Name $other.Name ($shared[0].Path) $other.Name) }
         }
-        if (-not $PSCmdlet.ShouldProcess($GameDir, "Install $Name ($($Items.Count) files)")) { return }
+        if (-not $PSCmdlet.ShouldProcess($GAME_DIR, "Install $Name ($($Items.Count) files)")) { return }
 
         $done = @()
         $files = @()
         try {
             foreach ($item in $Items) {
-                $target = Join-Path $GameDir $item.Path
+                $target = Join-Path $GAME_DIR $item.Path
                 $existed = Test-Path -LiteralPath $target
                 $previous = $old.Files | Where-Object { $_.Path -eq $item.Path }
                 $original = [string]$previous.Original
-                if ($existed -and $item.Keep -and (-not $previous -or (Get-Sha256 $target) -ne $previous.Sha256)) {
+                if ($existed -and $item.Keep -and (-not $previous -or (Get-Hash $target) -ne $previous.Sha256)) {
                     if ($previous) { $files += $previous }
-                    Write-Log (T 'Kept your settings in {0}' $item.Path)
+                    Write-Log (Get-Text 'Kept your settings in {0}' $item.Path)
                     continue
                 }
                 if ($existed) {
                     Backup-GameFile $item.Path 'replaced'
                     # On an update, the file is the old version of the extra, so the original stays the same.
                     # Unless Steam has put a game file back since then.
-                    if (-not $previous -or ($original -and (Get-Sha256 $target) -ne $previous.Sha256)) {
-                        $original = "$(Split-Path $BackupDir -Leaf)\replaced\$($item.Path)"
+                    if (-not $previous -or ($original -and (Get-Hash $target) -ne $previous.Sha256)) {
+                        $original = "$(Split-Path $BACKUP_DIR -Leaf)\replaced\$($item.Path)"
                     }
                 }
                 $done += [PSCustomObject]@{ Path = $item.Path; Existed = $existed }
                 [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($target))
                 Copy-Item -LiteralPath $item.Source -Destination $target -Force
-                $files += [PSCustomObject]@{ Path = $item.Path; Sha256 = Get-Sha256 $target; Original = $original }
+                $files += [PSCustomObject]@{ Path = $item.Path; Sha256 = Get-Hash $target; Original = $original }
             }
             # Files of the old version that the new one no longer has
             $dropped = @($old.Files | Where-Object { $_ -and $_.Path -notin $Items.Path })
@@ -713,9 +966,9 @@ Examples:
         catch {
             $reason = $_.Exception.Message
             $stuck = @(foreach ($file in $done) {
-                    $target = Join-Path $GameDir $file.Path
+                    $target = Join-Path $GAME_DIR $file.Path
                     try {
-                        if ($file.Existed) { Copy-Item -LiteralPath (Join-Path "$BackupDir\replaced" $file.Path) -Destination $target -Force }
+                        if ($file.Existed) { Copy-Item -LiteralPath (Join-Path "$BACKUP_DIR\replaced" $file.Path) -Destination $target -Force }
                         else {
                             if (Test-Path -LiteralPath $target) { Remove-Item -LiteralPath $target -Force }
                             Remove-EmptyDir ([IO.Path]::GetDirectoryName($target))
@@ -723,8 +976,8 @@ Examples:
                     }
                     catch { $file.Path }
                 })
-            if ($stuck) { throw (T '{0} was not installed: {1} These files could not be put back, so run the check again: {2}' $Name $reason ($stuck -join ', ')) }
-            throw (T '{0} was not installed, and the game is as it was before: {1}' $Name $reason)
+            if ($stuck) { throw (Get-Text '{0} was not installed: {1} These files could not be put back, so run the check again: {2}' $Name $reason ($stuck -join ', ')) }
+            throw (Get-Text '{0} was not installed, and the game is as it was before: {1}' $Name $reason)
         }
         foreach ($file in $files) { Add-LogLine "INSTALLED  $($file.Path)" }
         if ($dropped) {
@@ -732,37 +985,37 @@ Examples:
             $new.Files = @($files)
             Save-Extra ($others + $new)
         }
-        Write-Log (T 'Installed {0} ({1} files)' $Name $files.Count) -ForegroundColor Green
+        Write-Log (Get-Text 'Installed {0} ({1} files)' $Name $files.Count) -ForegroundColor Green
     }
 
     # Moves files of an extra to the backup folder and puts replaced game files back.
     # Returns the files that could not be removed.
     function Remove-ExtraFile($Files) {
         foreach ($file in $Files) {
-            $target = Join-Path $GameDir $file.Path
+            $target = Join-Path $GAME_DIR $file.Path
             try {
                 if (Test-Path -LiteralPath $target) {
                     # After a game update, the backup would be older than this file
-                    if ($file.Original -and (Get-Sha256 $target) -ne $file.Sha256) {
-                        Write-Log (T 'Kept {0}, because Steam or someone else replaced it after the installation.' $file.Path)
+                    if ($file.Original -and (Get-Hash $target) -ne $file.Sha256) {
+                        Write-Log (Get-Text 'Kept {0}, because it was replaced after the installation.' $file.Path)
                         continue
                     }
                     Backup-GameFile $file.Path 'uninstalled' -Move
                     Add-LogLine "REMOVED    $($file.Path)"
                 }
                 if ($file.Original) {
-                    $backup = Join-Path "${GameDir}_removed" $file.Original
+                    $backup = Join-Path "${GAME_DIR}_removed" $file.Original
                     if (Test-Path -LiteralPath $backup) {
                         [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($target))
                         Copy-Item -LiteralPath $backup -Destination $target -Force
                         Add-LogLine "RESTORED   $($file.Path)"
                     }
-                    else { Write-LogWarning (T 'The backup of {0} is gone. To get the file back, run ''Verify integrity of game files'' in Steam.' $file.Path) }
+                    else { Write-LogWarning (Get-Text 'The backup of {0} is gone. To get the file back: {1}' $file.Path (Get-VerifyText)) }
                 }
                 Remove-EmptyDir ([IO.Path]::GetDirectoryName($target))
             }
             catch {
-                Write-LogWarning (T 'Could not remove {0}: {1}' $file.Path $_.Exception.Message)
+                Write-LogWarning (Get-Text 'Could not remove {0}: {1}' $file.Path $_.Exception.Message)
                 $file
             }
         }
@@ -771,44 +1024,58 @@ Examples:
     # The name "all" means every extra. "?" shows the list and asks, which is what the menu uses.
     function Uninstall-Extra([string[]]$Names) {
         $extras = @(Get-Extra)
-        if ($extras.Count -eq 0) { throw (T 'This script has not installed any extras in this game directory.') }
+        if ($extras.Count -eq 0) {
+            $nothing = Get-Text 'This script has not installed any extras in this game directory.'
+            if ($Names -contains '?') { Write-Log $nothing; return }
+            throw $nothing
+        }
         if ($Names -contains '?') {
             for ($i = 0; $i -lt $extras.Count; $i++) { Write-Host ('{0,3}. {1}' -f ($i + 1), $extras[$i].Name) }
-            $answer = "$(Read-Answer (T 'Numbers or names to remove, separated by commas, or "all". Enter = none'))".Trim()
+            $answer = "$(Read-Answer (Get-Text 'Numbers or names to remove, separated by commas, or "all". Enter = none'))".Trim()
             $Names = @(if ($answer -eq 'all') { 'all' } else { Resolve-Name $answer $extras.Name })
-            if (-not $Names) { Write-Log (T 'Nothing was removed.'); return }
+            if (-not $Names) { Write-Log (Get-Text 'Nothing was removed.'); return }
         }
         if ($Names -contains 'all') { $Names = @($extras | ForEach-Object { $_.Name }) }
         foreach ($name in $Names) {
-            if ($name -notin $extras.Name) { throw (T 'Not installed: {0}. Installed: {1}' $name ($extras.Name -join ', ')) }
+            if ($name -notin $extras.Name) { throw (Get-Text 'Not installed: {0}. Installed: {1}' $name ($extras.Name -join ', ')) }
         }
         foreach ($name in $Names) {
             $extra = $extras | Where-Object { $_.Name -eq $name }
             if (-not $extra) { continue }    # the name was given twice
-            if (-not $PSCmdlet.ShouldProcess($GameDir, "Uninstall $($extra.Name) ($(@($extra.Files).Count) files)")) { continue }
+            if (-not $PSCmdlet.ShouldProcess($GAME_DIR, "Uninstall $($extra.Name) ($(@($extra.Files).Count) files)")) { continue }
             $left = @(Remove-ExtraFile $extra.Files)
             $extra.Files = $left
             $extras = @($extras | Where-Object { $_.Files })
             Save-Extra $extras
-            if ($left) { throw (T '{0} was only partly uninstalled. Files left: {1}. Close the game and try again.' $extra.Name $left.Count) }
-            Write-Log (T 'Uninstalled {0}' $extra.Name) -ForegroundColor Green
+            if ($left) { throw (Get-Text '{0} was only partly uninstalled. Files left: {1}. Close the game and try again.' $extra.Name $left.Count) }
+            Write-Log (Get-Text 'Uninstalled {0}' $extra.Name) -ForegroundColor Green
         }
     }
 
-    # Returns the plugins to choose from: Name, Url, About, Recommended. The recommended ones come first.
-    # The hosted list is preferred, because the one next to a downloaded script may be old.
+    # ---- Plugins and tools ----
+
+    # Returns the plugins to choose from: Name, Url or Repository, About, Recommended. The recommended ones come first.
+    # There may be a hosted list and one next to the script. The newer one counts: a downloaded one may be old,
+    # and one that was just changed may not be hosted yet.
     function Get-CurrentPlugin {
         $data = $null
         $reason = ''
-        if ($BaseUrl) { try { $data = Get-WebJson "$BaseUrl/$PluginFile" } catch { $reason = " $($_.Exception.Message)" } }
-        $local = if ($PSScriptRoot) { Join-Path $PSScriptRoot $PluginFile }
-        if (-not $data.plugins -and $local -and (Test-Path -LiteralPath $local)) {
-            if ($BaseUrl) { Write-LogWarning (T 'Could not get the current list of plugins. Using the one next to this script.{0}' $reason) }
-            $data = Get-Content -LiteralPath $local -Raw -Encoding UTF8 | ConvertFrom-Json
+        $local = $null
+        $path = if ($PSScriptRoot) { Join-Path $PSScriptRoot $PLUGIN_FILE }
+        if ($path -and (Test-Path -LiteralPath $path)) {
+            try { $local = Get-Content -LiteralPath $path -Raw -Encoding UTF8 | ConvertFrom-Json } catch { $reason = " $($_.Exception.Message)" }
         }
-        $list = @($data.plugins | Where-Object { $_.name -match '^[\w.-]+\z' -and $_.url } | Sort-Object { $_.recommended -ne $true }, name)
-        if (-not $list) { throw (T 'Could not get the list of plugins ({0}).{1}' $PluginFile $reason) }
-        Write-Log (T 'Union plugins on sefaris.eu, as of {0}' $data.updated)
+        if ($BASE_URL) { try { $data = Read-WebText "$BASE_URL/$PLUGIN_FILE" | ConvertFrom-Json } catch { $reason = " $($_.Exception.Message)" } }
+        if ($local.plugins -and (-not $data.plugins -or "$($local.updated)" -ge "$($data.updated)")) {
+            if ($BASE_URL -and -not $data.plugins) { Write-LogWarning (Get-Text 'Could not get the current list of plugins. Using the one next to this script.{0}' $reason) }
+            Add-LogLine "List of plugins: $path"
+            $data = $local
+        }
+        elseif ($data) { Add-LogLine "List of plugins: $BASE_URL/$PLUGIN_FILE" }
+        # The name becomes the name of a file or folder, so it can't be ".."
+        $list = @($data.plugins | Where-Object { $_.name -match '^\w[\w.-]*\z' -and ($_.url -or $_.repository -match '^[\w.-]+/[\w.-]+\z') } | Sort-Object { $_.recommended -ne $true }, name)
+        if (-not $list) { throw (Get-Text 'Could not get the list of plugins ({0}).{1}' $PLUGIN_FILE $reason) }
+        Write-Log (Get-Text 'Union plugins on sefaris.eu, as of {0}' $data.updated)
         return $list
     }
 
@@ -817,7 +1084,7 @@ Examples:
         $found = @(foreach ($word in ($Words -split '[,\s]+' | Where-Object { $_ })) {
                 $name = $List | Where-Object { $_ -eq ($word -replace '\.(vdf|dll)$') }
                 if (-not $name -and $word -match '^\d{1,3}$' -and [int]$word -ge 1 -and [int]$word -le $List.Count) { $name = $List[[int]$word - 1] }
-                if (-not $name) { throw (T 'Unknown plugin: {0}. Available: {1}' $word ($List -join ', ')) }
+                if (-not $name) { throw (Get-Text 'Unknown plugin: {0}. Available: {1}' $word ($List -join ', ')) }
                 $name
             })
         return $found | Select-Object -Unique
@@ -832,14 +1099,14 @@ Examples:
             # The recommended ones have the first numbers, but are shown last. The list is longer than the
             # screen, so that is where the player sees them.
             foreach ($i in (0..($list.Count - 1) | Sort-Object { $_ -lt $recommended.Count }, { $_ })) {
-                if ($recommended -and $i -eq $recommended.Count) { Write-Host "`n$(T 'OTHER PLUGINS, not tested with Archolos:')" -ForegroundColor Yellow }
-                if ($recommended -and $i -eq 0) { Write-Host "`n$(T 'RECOMMENDED by HRY, tested with Archolos:')" -ForegroundColor Green }
-                $mark = if ($list[$i].Name -in $installed) { "$(T '[installed]') " }
-                Write-Host ('{0,3}. {1,-31}{2}{3}' -f ($i + 1), $list[$i].Name, $mark, (T $list[$i].About))
+                if ($recommended -and $i -eq $recommended.Count) { Write-Host "`n$(Get-Text 'OTHER PLUGINS, not tested with Archolos:')" -ForegroundColor Yellow }
+                if ($recommended -and $i -eq 0) { Write-Host "`n$(Get-Text 'RECOMMENDED by HRY, tested with Archolos:')" -ForegroundColor Green }
+                $mark = if ($list[$i].Name -in $installed) { "$(Get-Text '[installed]') " }
+                Write-Host ('{0,3}. {1,-31}{2}{3}' -f ($i + 1), $list[$i].Name, $mark, (Get-Text $list[$i].About))
             }
             Write-Host ''
-            $Names = if ($recommended) { Read-Answer (T 'Numbers or names to install, separated by commas, or "rec" for all recommended ones. Enter = none') }
-            else { Read-Answer (T 'Numbers or names to install, separated by commas. Enter = none') }
+            $Names = if ($recommended) { Read-Answer (Get-Text 'Numbers or names to install, separated by commas, or "rec" for all recommended ones. Enter = none') }
+            else { Read-Answer (Get-Text 'Numbers or names to install, separated by commas. Enter = none') }
         }
         if ($recommended) { $Names = $Names -replace '(?<![\w.-])rec(ommended)?(?![\w.-])', ($recommended -join ',') }
         $picked = @(Resolve-Name $Names $list.Name)
@@ -847,71 +1114,321 @@ Examples:
         return $list | Where-Object { $_.Name -in $picked }
     }
 
-    # Shows the extras that HRY recommends and asks which ones to install. "all" skips the question.
-    # Returns the picked Plugins, and whether to install the Renderer.
+    # Shows the extras that HRY recommends and asks which ones to install. "all" and "settings" skip the question.
+    # Returns the picked Plugins, and whether to install the Renderer and the base Settings.
     function Select-RecommendedExtra([string]$Text) {
-        if ($Text -and $Text -ne 'all') { throw "Unknown: $Text. Use -RecommendedExtras, or -RecommendedExtras all to skip the question." }
-        $list = @(Get-CurrentPlugin | Where-Object { $_.Recommended -eq $true })
-        if (-not $list) { throw (T 'The list of plugins has no recommended ones.') }
-        $installed = @(Get-Extra | ForEach-Object { $_.Name })
-
-        Write-Log ''
-        Write-Log (T 'HRY''s recommended extras, tested with Archolos. They are not from the game''s authors, and the game runs without them too.')
-        $about = T 'DirectX 11 renderer by Rebrond. The author says that AI tools helped to make the changes'
-        foreach ($item in $list + [PSCustomObject]@{ Name = $RendererName; About = $about }) {
-            Write-Host ('   {0,-22}{1}{2}' -f $item.Name, $(if ($item.Name -in $installed) { "$(T '[installed]') " }), (T $item.About))
+        if ($Text -notin '', 'all', 'settings') { throw "Unknown: $Text. Use -RecommendedExtras, or add `"all`" or `"settings`" to skip the question." }
+        $number = @{ all = 1; settings = 5 }[$Text]
+        $list = @(if ($number -ne 5) { Get-CurrentPlugin | Where-Object { $_.Recommended -eq $true } })
+        if ($number -ne 5) {
+            if (-not $list) { throw (Get-Text 'The list of plugins has no recommended ones.') }
+            $installed = @(Get-Extra | ForEach-Object { $_.Name })
+            Write-Log ''
+            Write-Log (Get-Text 'HRY''s recommended extras, tested with Archolos. They are not from the game''s authors, and the game runs without them too.')
+            foreach ($item in $list + $RENDERERS[0]) {
+                Write-Host ('   {0,-22}{1}{2}' -f $item.Name, $(if ($item.Name -in $installed) { "$(Get-Text '[installed]') " }), (Get-Text $item.About))
+            }
+            Write-Host ('   {0,-22}{1}' -f (Get-Text 'Base settings'), (Get-Text 'A safe starting point in 1920x1080. Replaces your settings, and you can change them in the game'))
         }
-        $number = 1
-        if (-not $Text) {
+        if (-not $number) {
             Write-Host ''
-            Write-Host "  1. $(T 'Install or update all of them')"
-            Write-Host "  2. $(T 'Only the plugins')"
-            Write-Host "  3. $(T 'Only the renderer')"
-            $number = Read-Choice (T 'Number, or Enter for nothing') 3
+            Write-Host "  1. $(Get-Text 'Everything: plugins, renderer and base settings')"
+            Write-Host "  2. $(Get-Text 'Plugins and renderer, without the base settings')"
+            Write-Host "  3. $(Get-Text 'Only the plugins')"
+            Write-Host "  4. $(Get-Text 'Only the renderer')"
+            Write-Host "  5. $(Get-Text 'Only the base settings')"
+            $number = Read-Choice (Get-Text 'Number, or Enter for nothing') 5
         }
-        Add-LogLine "Recommended extras picked: $(('nothing', 'all', 'only the plugins', 'only the renderer')[$number])"
-        return [PSCustomObject]@{ Plugins = @(if ($number -in 1, 2) { $list }); Renderer = $number -in 1, 3 }
-    }
-
-    # Returns the DLLs in the game's own archives, with the archive each one is in.
-    function Get-GameDll {
-        $dlls = @{}
-        foreach ($file in (Get-ChildItem -LiteralPath (Join-Path $GameDir 'Data') -File | Where-Object { $_.Extension -in '.mod', '.vdf' })) {
-            # An unreadable archive only means that there is no warning about it
-            try { foreach ($dll in (Read-VdfDll $file.FullName)) { $dlls[$dll.Name] = $file.Name } } catch { continue }
-        }
-        return $dlls
+        Add-LogLine "Recommended extras picked: $(('nothing', 'everything', 'plugins and renderer', 'only the plugins', 'only the renderer', 'only the base settings')[$number])"
+        return [PSCustomObject]@{ Plugins = @(if ($number -in 1, 2, 3) { $list }); Renderer = $number -in 1, 2, 4; Settings = $number -in 1, 5 }
     }
 
     function Install-Plugin($Picked) {
-        Write-Log (T 'Plugins run their own code inside the game. This script checks where they come from, not what they do.')
+        Write-Log (Get-Text 'Plugins run their own code inside the game. This script checks where they come from, not what they do.')
         $gameDlls = Get-GameDll
         $failed = @()
         foreach ($plugin in $Picked) {
             try {
                 $name = $plugin.Name
+                if ($plugin.Repository) { Install-Tool $plugin; continue }
                 $file = Save-WebFile $plugin.Url "$name.vdf"
                 Assert-Vdf $file
                 $dlls = @(Read-VdfDll $file | ForEach-Object { $_.Name })
                 $installed = Get-Extra | Where-Object { $_.Name -eq $name }
                 $item = @{ Path = "Data\Plugins\$name.vdf"; Source = $file }
                 if (Test-ExtraCurrent $name $item) {
-                    Write-Log (T '{0} is already installed and up to date' $name)
+                    Write-Log (Get-Text '{0} is already installed and up to date' $name)
                     continue
                 }
                 # Plugins may share helper DLLs with the game, so only a full match counts
                 if (-not $installed -and $dlls -and -not ($dlls | Where-Object { -not $gameDlls.ContainsKey($_) })) {
-                    Write-LogWarning (T 'Archolos already includes {0}, in Data\{1}. A second copy can cause problems.' $name ($gameDlls[$dlls[0]]))
-                    if (-not (Read-YesNo (T 'Install {0} anyway?' $name))) { continue }
+                    Write-LogWarning (Get-Text 'Archolos already includes {0}, in Data\{1}. A second copy can cause problems.' $name ($gameDlls[$dlls[0]]))
+                    if (-not (Read-YesNo (Get-Text 'Install {0} anyway?' $name))) { continue }
                 }
-                Install-Extra $name $plugin.Url '' $item
+                Install-Extra -Name $name -Source $plugin.Url -Version '' -Items $item
             }
             catch {
                 Write-LogWarning $_.Exception.Message
                 $failed += $name
             }
         }
-        if ($failed) { throw (T 'Not installed: {0}. See the reasons above.' ($failed -join ', ')) }
+        if ($failed) { throw (Get-Text 'Not installed: {0}. See the reasons above.' ($failed -join ', ')) }
+    }
+
+    # Installs the newest release of a tool. Its zip has the folders Data and System of the game.
+    function Install-Tool($Item) {
+        $release = Save-Release $Item
+        $items = @(Get-ChildItem -LiteralPath $release.Folder -Recurse -File -Force | ForEach-Object {
+                $path = $_.FullName.Substring($release.Folder.Length + 1)
+                [PSCustomObject]@{ Path = $path; Source = $_.FullName; Keep = $path -like '*.ini' }
+            })
+        # Something like a readme may be next to them, but no part of the tool
+        $files = @($items | Where-Object { $_.Path -match '^(Data|System)\\' })
+        if (-not $files -or ($items | Where-Object { $_ -notin $files -and $_.Path -match '\.(dll|vdf|ini)$' })) {
+            throw (Get-Text 'The latest release of {0} is packed in a way this script does not know, so it was not installed.' $Item.Name)
+        }
+        Show-RuntimeWarning $Item.Name $files.Source
+        if (Test-ExtraCurrent $Item.Name $files) { Write-Log (Get-Text '{0} is already installed and up to date' $Item.Name) }
+        else { Install-Extra -Name $Item.Name -Source $release.Page -Version $release.Tag -Items $files }
+    }
+
+    # ---- HRY's settings: for plugins, and the base settings ----
+
+    # Returns the settings in one section of an ini file: Name, Value, and the number of the Line. The first
+    # one is the header of the section, without a Name.
+    function Read-IniSection([string[]]$Lines, [string]$Section) {
+        $inside = $false
+        for ($i = 0; $i -lt $Lines.Count; $i++) {
+            if ($Lines[$i] -match '^\s*\[([^\]]+)\]') {
+                $inside = $Matches[1].Trim() -eq $Section
+                if ($inside) { [PSCustomObject]@{ Name = ''; Value = ''; Line = $i } }
+            }
+            elseif ($inside -and $Lines[$i] -match '^\s*([^\s;/\[=][^=]*?)\s*=(.*)') { [PSCustomObject]@{ Name = $Matches[1]; Value = $Matches[2].Trim(); Line = $i } }
+        }
+    }
+
+    # Downloads HRY's settings for a plugin. Returns the text, which has only the section of this plugin.
+    function Get-PluginConfig($Config) {
+        $text = [IO.File]::ReadAllText((Save-WebFile "$CONFIG_URL$($Config.File)" $Config.File))
+        # An error page, or anything that would change other settings of the game
+        if ($text -notmatch "^\[$($Config.Section)\]\s*\n\w+ *=" -or $text -match '[\r\n]\s*\[' -or $text -match '[^\x20-\x7e\r\n\t]') {
+            throw (Get-Text 'The settings for {0} on the website are damaged. Nothing was changed.' $Config.Name)
+        }
+        if ($Config.TurnOn) { $text = $text -replace "(?m)^$($Config.TurnOn)=0", "$($Config.TurnOn)=1" }
+        return ($text.TrimEnd() -replace '\r?\n', "`r`n") + "`r`n"
+    }
+
+    # Returns the installed plugins that HRY has settings for.
+    function Get-ConfigurablePlugin { $PLUGIN_CONFIGS.Name | Where-Object { Test-Path -LiteralPath (Join-Path $GAME_DIR "Data\Plugins\$_.vdf") } }
+
+    # The first copy in a run is the player's file, so a second change must not replace it.
+    function Backup-GameIni([string]$Path) {
+        if (-not (Test-Path -LiteralPath (Join-Path "$BACKUP_DIR\overwritten" $Path))) { Backup-GameFile $Path 'overwritten' }
+    }
+
+    # Puts HRY's settings for the plugins with these names into Gothic.ini, or for none if one of them can't
+    # be used. Without names, shows the list and asks. Everything else in the file stays as it is.
+    # Offer is for right after an installation: one question for all of them, or none if they are there already.
+    # NewFile means that the base settings have just replaced Gothic.ini, so there is nothing left to ask about.
+    function Install-PluginConfig([string]$Names, [switch]$Offer, [switch]$NewFile) {
+        $path = Join-Path $GAME_DIR 'System\Gothic.ini'
+        $encoding = [Text.Encoding]::GetEncoding(1250)    # the one of the game. It keeps every byte
+        $text = if (Test-Path -LiteralPath $path) { $encoding.GetString([IO.File]::ReadAllBytes($path)) }
+        if ("$text" -notmatch '(?m)^\s*\[GAME\]') { throw (Get-Text 'System\Gothic.ini is missing or damaged. To get it back: {0}' (Get-VerifyText)) }
+        if ((Get-Item -LiteralPath $path -Force).IsReadOnly) { throw (Get-Text '{0} is read-only. Turn that off in the properties of the file and try again. Nothing was changed.' 'System\Gothic.ini') }
+
+        if (-not $Offer) {
+            $installed = @(Get-ConfigurablePlugin)
+            Write-Log (Get-Text 'HRY''s settings for Union plugins. They go into System\Gothic.ini, where you can change them later. Without the plugin, they do nothing.')
+            if (-not $Names) {
+                for ($i = 0; $i -lt $PLUGIN_CONFIGS.Count; $i++) {
+                    Write-Host ('{0,3}. {1,-20}{2}' -f ($i + 1), $PLUGIN_CONFIGS[$i].Name, $(if ($PLUGIN_CONFIGS[$i].Name -in $installed) { Get-Text '[installed]' }))
+                }
+                $Names = Read-Answer (Get-Text 'Numbers or names, separated by commas, or "all" for all installed ones. Enter = none')
+            }
+            if ($Names.Trim() -eq 'all') {
+                if (-not $installed) { throw (Get-Text 'None of these plugins is installed: {0}' ($PLUGIN_CONFIGS.Name -join ', ')) }
+                $Names = $installed -join ','
+            }
+        }
+        $picked = @(Resolve-Name $Names $PLUGIN_CONFIGS.Name)
+        Add-LogLine "Settings picked: $($picked -join ', ')"
+
+        # Load and compare all of them before the first question
+        $lines = [regex]::Split($text, '(?<=\n)')    # with their line ends, which the game mixes
+        $plans = @(foreach ($config in ($PLUGIN_CONFIGS | Where-Object { $_.Name -in $picked })) {
+                $new = Get-PluginConfig $config
+                $mine = @(Read-IniSection $lines $config.Section)
+                $wanted = @(Read-IniSection ($new -split '\n') $config.Section | Where-Object { $_.Name })
+                $different = @(foreach ($setting in $mine) {
+                        $value = [string]($wanted | Where-Object { $_.Name -eq $setting.Name }).Value
+                        # Without a value, HRY uses the default. The version is for the plugin itself
+                        if ($value -and $value -cne $setting.Value -and $setting.Name -ne 'Version') { [PSCustomObject]@{ Old = $setting; Value = $value } }
+                    })
+                [PSCustomObject]@{ Name = $config.Name; Section = $config.Section; New = $new; Mine = $mine; Missing = @($wanted | Where-Object { $_.Name -notin $mine.Name }); Different = $different }
+            })
+
+        $ready = @()
+        foreach ($plan in $plans) {
+            if ($plan.Different) {
+                Write-Log (Get-Text '{0}: these settings in your Gothic.ini are different from HRY''s:' $plan.Name)
+                foreach ($one in $plan.Different) { Write-Log "   $($one.Old.Name)=$($one.Old.Value)  ->  $($one.Value)" }
+                if (-not $Offer -and -not $WhatIfPreference -and -not (Read-YesNo (Get-Text 'Replace your values with HRY''s?'))) {
+                    Write-Log (Get-Text 'Kept your settings in {0}' "[$($plan.Section)]")
+                    continue
+                }
+            }
+            elseif (-not $plan.Missing) {
+                Write-Log (Get-Text '{0}: your Gothic.ini already has HRY''s settings' $plan.Name)
+                continue
+            }
+            $ready += $plan
+        }
+        # Enter is only a yes if no value of the player is replaced
+        if ($Offer -and $ready -and -not $NewFile -and -not (Read-YesNo (Get-Text 'HRY also has settings for these plugins: {0}. Put them into System\Gothic.ini?' ($ready.Name -join ', ')) -DefaultYes:(-not $ready.Different))) { return }
+        if (-not $ready) {
+            if (-not $Offer) { Write-Log (Get-Text 'Nothing was changed.') }
+            return
+        }
+
+        foreach ($plan in ($ready | Where-Object { $_.Mine })) {
+            foreach ($one in $plan.Different) { $lines[$one.Old.Line] = "$($one.Old.Name)=$($one.Value)`r`n" }
+            $header = $plan.Mine[0].Line
+            if ($plan.Missing) { $lines[$header] = $lines[$header].TrimEnd() + "`r`n" + -join ($plan.Missing | ForEach-Object { "$($_.Name)=$($_.Value)`r`n" }) }
+        }
+        $text = -join $lines
+        foreach ($plan in ($ready | Where-Object { -not $_.Mine })) { $text = $text.TrimEnd("`r`n") + "`r`n`r`n" + $plan.New }
+
+        $done = $ready.Name -join ', '
+        if (-not $PSCmdlet.ShouldProcess($path, "Put in the settings for $done")) { return }
+        Backup-GameIni 'System\Gothic.ini'
+        [IO.File]::WriteAllBytes($path, $encoding.GetBytes($text))
+        Write-Log (Get-Text 'System\Gothic.ini now has HRY''s settings for: {0}' $done) -ForegroundColor Green
+    }
+
+    # Downloads one of HRY's base settings files and returns its text, with the values for the language of the game.
+    function Get-BaseConfig($Config, $Variants) {
+        $text = [Text.Encoding]::UTF8.GetString([IO.File]::ReadAllBytes((Save-WebFile "$CONFIG_URL$($Config.File)" $Config.File)))
+        if ($text -notmatch "(?m)^\[$($Config.Section)\]" -or $text -match '[^\x20-\x7e\r\n\t]') {
+            throw (Get-Text 'The settings for {0} on the website are damaged. Nothing was changed.' $Config.Path)
+        }
+        $lines = [regex]::Split($text, '(?<=\n)')
+        $code = (Get-GameLanguage $GAME_DIR).Id
+        if (-not $code -or -not $Variants.variants.$code) { $code = $Variants.default }
+        $key = $Config.File -replace '^archolos/'    # the variants name the files without this folder
+        # Each one is a section with its settings
+        foreach ($section in $Variants.variants.$code.ini.$key.PSObject.Properties) {
+            foreach ($setting in (Read-IniSection $lines $section.Name | Where-Object { $_.Name -and $null -ne $section.Value.($_.Name) })) {
+                $lines[$setting.Line] = "$($setting.Name)=$($section.Value.($setting.Name))`r`n"
+            }
+        }
+        return -join $lines
+    }
+
+    # Puts HRY's base settings in place of the player's files, after a question. Returns whether they are there now.
+    # WithRenderer: the renderer's file too, although it may not be installed yet. RendererOnly: only that file,
+    # as an offer right after the installation of a renderer.
+    function Install-BaseConfig([switch]$WithRenderer, [switch]$RendererOnly) {
+        $WithRenderer = $WithRenderer -or $RendererOnly -or (Test-Path -LiteralPath (Join-Path $GAME_DIR 'System\ddraw.dll'))
+        $configs = @($BASE_CONFIGS | Where-Object { if ($_.Path -like '*\GD3D11\*') { $WithRenderer } else { -not $RendererOnly } })
+        # Load and compare all of them before the first change
+        if (-not $RendererOnly) {
+            $json = [IO.File]::ReadAllText((Save-WebFile "$CONFIG_URL$VARIANT_FILE" $VARIANT_FILE))
+            $variants = try { $json | ConvertFrom-Json } catch { }    # the next line says that it is damaged
+            if (-not $variants.variants.($variants.default)) { throw (Get-Text 'The settings for {0} on the website are damaged. Nothing was changed.' $VARIANT_FILE) }
+        }
+        $new = @(foreach ($config in $configs) {
+                $text = Get-BaseConfig $config $variants
+                $path = Join-Path $GAME_DIR $config.Path
+                $exists = Test-Path -LiteralPath $path
+                if ($exists -and [IO.File]::ReadAllText($path) -ceq $text) { Write-Log (Get-Text '{0} already has HRY''s settings' $config.Path); continue }
+                if ($exists -and (Get-Item -LiteralPath $path -Force).IsReadOnly) { throw (Get-Text '{0} is read-only. Turn that off in the properties of the file and try again. Nothing was changed.' $config.Path) }
+                [PSCustomObject]@{ Path = $config.Path; Text = $text; Exists = $exists }
+            })
+        if (-not $new) { return $true }
+
+        if ($WhatIfPreference) { }
+        elseif (-not $RendererOnly) {
+            Write-Log ''
+            Write-Log (Get-Text 'HRY''s base settings replace {0}. The resolution is then 1920x1080.' ($new.Path -join ', '))
+            Write-Log (Get-Text 'All your settings in these files are reset, also keys, volume and plugins. You can change them again in the game. Your old files go to the backup folder.')
+            if (-not (Read-YesNo (Get-Text 'Put in HRY''s base settings now?'))) { Write-Log (Get-Text 'Your settings stay as they are.'); return $false }
+        }
+        elseif ($new.Exists) {
+            if (-not (Read-YesNo (Get-Text 'HRY also has settings for the renderer, with a resolution of 1920x1080. Replace your {0} with them? The old file goes to the backup folder.' $new.Path))) { return $false }
+        }
+        elseif (-not (Read-YesNo (Get-Text 'HRY also has settings for the renderer, with a resolution of 1920x1080. You can change them in the game. Put them in now?') -DefaultYes)) { return $false }
+
+        foreach ($file in $new) {
+            $path = Join-Path $GAME_DIR $file.Path
+            if (-not $PSCmdlet.ShouldProcess($path, "Put in HRY's base settings")) { continue }
+            if ($file.Exists) { Backup-GameIni $file.Path }
+            [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($path))
+            [IO.File]::WriteAllText($path, $file.Text, [Text.Encoding]::ASCII)
+            Write-Log (Get-Text '{0} now has HRY''s settings' $file.Path) -ForegroundColor Green
+        }
+        return $true
+    }
+
+    # ---- Renderers ----
+
+    # Returns the renderer that this script has installed, or nothing.
+    function Get-InstalledRenderer { Get-Extra | Where-Object { $_.Name -in $RENDERERS.Name } | Select-Object -First 1 }
+
+    # Returns the renderer with this name. "GD3D11-" can be left out. No name or "none" means the first one.
+    function Resolve-Renderer([string]$Word) {
+        $Word = $Word.Trim()
+        if (-not $Word -or $Word -eq 'none') { return $RENDERERS[0] }
+        $item = $RENDERERS | Where-Object { $_.Name -in $Word, "GD3D11-$Word" }
+        if (-not $item) { throw (Get-Text 'Unknown renderer: {0}. Available: {1}' $Word ($RENDERERS.Name -join ', ')) }
+        return $item
+    }
+
+    # Returns this renderer, or nothing if another one is installed and the player wants to keep it.
+    function Confirm-Renderer($Item) {
+        $installed = (Get-InstalledRenderer).Name
+        if ($installed -and $installed -ne $Item.Name -and
+            -not (Read-YesNo (Get-Text '{0} is installed, and only one renderer can be there. Replace it with {1}?' $installed $Item.Name))) { return }
+        return $Item
+    }
+
+    # Returns the renderer to install, or nothing. Without a name, shows the list and asks.
+    function Select-Renderer([string]$Word) {
+        if ($RENDERER_PLUGINS) { return Confirm-Renderer $RENDERERS[0] }    # only this one has optional plugins
+        if ($Word) { return Resolve-Renderer $Word }
+        $installed = (Get-InstalledRenderer).Name
+        Write-Log (Get-Text 'DirectX 11 renderers do not work the same on every PC. If one causes problems, try another one. You always get the newest version, also if it is a test version. Only one can be installed, so your choice replaces the one that is there.')
+        for ($i = 0; $i -lt $RENDERERS.Count; $i++) {
+            if ($i -eq 0) { Write-Host "`n$(Get-Text 'RECOMMENDED by HRY, tested with Archolos:')" -ForegroundColor Green }
+            if ($i -eq 1) { Write-Host "`n$(Get-Text 'OTHER RENDERERS, not tested by HRY:')" -ForegroundColor Yellow }
+            $mark = if ($RENDERERS[$i].Name -eq $installed) { "$(Get-Text '[installed]') " }
+            Write-Host ('{0,3}. {1,-24}{2}{3}' -f ($i + 1), $RENDERERS[$i].Name, $mark, (Get-Text $RENDERERS[$i].About))
+        }
+        Write-Host ''
+        $number = Read-Choice (Get-Text 'Number, or Enter for nothing') $RENDERERS.Count
+        if (-not $number) { return }
+        Add-LogLine "Renderer picked: $($RENDERERS[$number - 1].Name)"
+        return $RENDERERS[$number - 1]
+    }
+
+    # Downloads and unpacks the newest release of a renderer or tool. Returns its Tag, Page and Folder.
+    function Save-Release($Item) {
+        $url = "$GITHUB_API_URL$($Item.Repository)/releases?per_page=10"
+        function Get-ReleaseZip($Release) { $Release.assets | Where-Object { $_.name -like '*.zip' -and $_.name -notmatch $SKIPPED_ZIPS } }
+        try { $list = Read-WebText $url | ConvertFrom-Json }
+        catch { throw (Get-Text 'Could not look up the latest release of {0}: {1}' $Item.Name $_.Exception.Message) }
+        # A new release has no files until GitHub has built them
+        $release = $list | Where-Object { Get-ReleaseZip $_ } | Sort-Object published_at -Descending | Select-Object -First 1
+        $zips = @(Get-ReleaseZip $release)
+        if ($zips.Count -ne 1) { throw (Get-Text 'The latest release of {0} has {1} zip files. This script expects one.' $Item.Name $zips.Count) }
+        if ($zips[0].digest -notmatch '^sha256:([0-9a-f]{64})$') { throw (Get-Text 'GitHub has no checksum for the latest release of {0}, so it was not downloaded.' $Item.Name) }
+        $sha256 = $Matches[1]
+        $tag = $release.tag_name -replace '[^\w.-]', '_'
+        Write-Log (Get-Text '{0} {1}, released {2}. Downloading {3} MB. Details: {4}' $Item.Name $tag ($release.published_at -replace 'T.*') ([Math]::Ceiling($zips[0].size / 1MB)) $release.html_url)
+        $file = Save-WebFile $zips[0].browser_download_url "$($Item.Name).zip" $sha256
+        $folder = Join-Path $DOWNLOAD_DIR $Item.Name
+        Expand-ZipFile $file $folder
+        return [PSCustomObject]@{ Tag = $tag; Page = $release.html_url; Folder = $folder }
     }
 
     function Expand-ZipFile([string]$ZipPath, [string]$Folder) {
@@ -934,47 +1451,38 @@ Examples:
         finally { $zip.Dispose() }
     }
 
-    # Downloads and unpacks the latest release of the renderer. Returns its Tag, Date, Page and Folder.
-    function Save-Renderer {
-        try { $release = Get-WebJson $RendererUrl }
-        catch { throw (T 'Could not look up the latest release of {0}: {1}' $RendererName $_.Exception.Message) }
-        $zips = @($release.assets | Where-Object { $_.name -like '*.zip' })
-        if ($zips.Count -ne 1) { throw (T 'The latest release of {0} has {1} zip files. This script expects one.' $RendererName $zips.Count) }
-        if ($zips[0].digest -notmatch '^sha256:([0-9a-f]{64})$') { throw (T 'GitHub has no checksum for the latest release of {0}, so it was not downloaded.' $RendererName) }
-        $file = Save-WebFile $zips[0].browser_download_url 'renderer.zip' $Matches[1]
-        $folder = Join-Path $DownloadDir 'renderer'
-        Expand-ZipFile $file $folder
-        return [PSCustomObject]@{
-            Tag    = $release.tag_name -replace '[^\w.-]', '_'
-            Date   = $release.published_at -replace 'T.*'
-            Page   = $release.html_url
-            Folder = $folder
-        }
-    }
-
     # Sorts the files of the unpacked zip. System: items for Install-Extra. Optional: the same for each
     # optional plugin, by name. About: the text file that describes these plugins, if there is one.
-    function Get-RendererContent([string]$Folder) {
+    # There are two kinds of zip: with the content of System, or with System and folders next to it. Both may
+    # have everything in one more folder.
+    function Get-RendererContent([string]$Folder, [string]$Name) {
         $files = @(Get-ChildItem -LiteralPath $Folder -Recurse -File -Force | ForEach-Object { $_.FullName.Substring($Folder.Length + 1) })
-        # The zip may or may not have everything in one more folder
-        $loader = $files | Where-Object { $_ -match '^(.*\\)?system\\ddraw\.dll$' } | Sort-Object Length | Select-Object -First 1
-        if (-not $loader) { throw (T 'The latest release of {0} is packed in a way this script does not know. Nothing was changed. To install it by hand, use -Renderer -UnpackTo <folder>.' $RendererName) }
-        $root = $loader.Substring(0, $loader.Length - 'system\ddraw.dll'.Length)
+        function Test-Folder([string]$Path) { [bool]($files | Where-Object { $_.StartsWith($Path, [StringComparison]::OrdinalIgnoreCase) } | Select-Object -First 1) }
+        # The folder with the loader and GD3D11 next to it is what goes into System
+        $system = $files | Where-Object { $_ -match '(^|\\)ddraw\.dll$' } | ForEach-Object { $_.Substring(0, $_.Length - 'ddraw.dll'.Length) } |
+            Where-Object { Test-Folder "${_}GD3D11\" } | Sort-Object Length | Select-Object -First 1
+        $root = $system -replace '(?<=^|\\)system\\$'
+        if ($null -eq $system -or ($system -eq $root -and ((Test-Folder "${root}Data\") -or (Test-Folder "${root}System\")))) {
+            throw (Get-Text 'The latest release of {0} is packed in a way this script does not know. Nothing was changed. To install it by hand, use -Renderer -UnpackTo <folder>.' $Name)
+        }
 
         $content = [PSCustomObject]@{ System = @(); Optional = @{}; About = '' }
         $extra = @()
         foreach ($file in $files) {
-            if (-not $file.StartsWith($root, [StringComparison]::OrdinalIgnoreCase)) { continue }
-            $name = $file.Substring($root.Length)
             $source = Join-Path $Folder $file
-            if ($name -like 'system\*') {
-                $path = 'System\' + $name.Substring(7)
+            if ($file.StartsWith($system, [StringComparison]::OrdinalIgnoreCase)) {
+                $path = 'System\' + $file.Substring($system.Length)
                 $keep = $path -match '^System\\([^\\]+|GD3D11\\UserSettings)\.ini$'
                 $content.System += [PSCustomObject]@{ Path = $path; Source = $source; Keep = $keep }
+                continue
             }
-            elseif ($name -like 'Optional Plugins\*') {
-                if ($name -like '*\README_EN.txt') { $content.About = $source }
-                elseif ($name -match '\\Autorun\\([^\\]+)\.dll$') { $content.Optional[$Matches[1]] = @() }
+            if (-not $file.StartsWith($root, [StringComparison]::OrdinalIgnoreCase)) { continue }
+            $path = $file.Substring($root.Length)
+            # Install-Extra refuses everything in Data that is not the renderer's own
+            if ($path -like 'Data\*') { $content.System += [PSCustomObject]@{ Path = $path; Source = $source; Keep = $false } }
+            elseif ($path -like 'Optional Plugins\*') {
+                if ($path -like '*\README_EN.txt') { $content.About = $source }
+                elseif ($path -match '\\Autorun\\([\w.-]+)\.dll$') { $content.Optional[$Matches[1]] = @() }
                 $extra += $source
             }
         }
@@ -989,9 +1497,96 @@ Examples:
         return $content
     }
 
-    function Write-ReadWarning([string]$Path, $ErrorRecord) {
-        Write-LogWarning (T 'Could not read {0}. A program is using it, or an antivirus blocks it: {1}' $Path ($ErrorRecord.Exception.GetBaseException().Message))
+    # Unpacks a renderer without touching the game.
+    function Expand-Renderer($Item) {
+        $release = Save-Release $Item
+        $target = Join-Path $UNPACK_TO "$($Item.Name)-$($release.Tag)"
+        if (Test-Path -LiteralPath $target) { throw "$target already exists." }
+        if (-not $PSCmdlet.ShouldProcess($target, "Unpack $($Item.Name) $($release.Tag)")) { return }
+        [void][IO.Directory]::CreateDirectory($UNPACK_TO)
+        Copy-Item -LiteralPath $release.Folder -Destination $target -Recurse
+        Write-Log "Unpacked $($Item.Name) $($release.Tag) to $target" -ForegroundColor Green
     }
+
+    # Installs a renderer in place of the one that this script has installed before, and the optional
+    # plugins with the given names. Without names, -RendererPlugins shows them and asks. HasList says whether
+    # the list of the game's own files is there, and for the installed version.
+    function Install-Renderer($Item, [string]$Names, [switch]$HasList) {
+        $release = Save-Release $Item
+        $content = Get-RendererContent $release.Folder $Item.Name
+        $optional = @($content.Optional.Keys | Sort-Object)
+        $recorded = @(Get-Extra | ForEach-Object { $_.Name })
+        $old = Get-InstalledRenderer | Where-Object { $_.Name -ne $Item.Name }
+        if (-not $RECOMMENDED_EXTRAS) { Write-Log (Get-Text $Item.About) }
+        Show-RuntimeWarning 'renderer' $content.System.Source
+
+        if (-not $RENDERER_PLUGINS) { $Names = 'none' }
+        if (-not $Names) {
+            if ($Item.Name -notin $recorded -and -not $old -and -not (Read-YesNo (Get-Text 'Install {0} {1}?' $Item.Name $release.Tag) -DefaultYes)) { Write-Log (Get-Text 'Nothing was installed.'); return }
+            if (-not $optional) { Write-Log (Get-Text 'This release has no optional plugins.') }
+            else {
+                if ($content.About) { Write-Host ''; Write-Host ([IO.File]::ReadAllText($content.About) -replace '[^\x20-\x7e\r\n\t]') }
+                Write-Host (Get-Text 'Optional plugins:')
+                for ($i = 0; $i -lt $optional.Count; $i++) {
+                    Write-Host ('{0,3}. {1}{2}' -f ($i + 1), $optional[$i], $(if ($optional[$i] -in $recorded) { " $(Get-Text '[installed]')" }))
+                }
+                $Names = Read-Answer (Get-Text 'Numbers or names to add, separated by commas. Enter = none')
+            }
+        }
+        $picked = @(switch ("$Names".Trim()) {
+                'all' { $optional }
+                'none' { }
+                default { Resolve-Name $Names $optional }
+            })
+        # Plugins that are already installed are updated with the renderer
+        $picked += @($optional | Where-Object { $_ -in $recorded -and $_ -notin $picked })
+
+        # Files that another renderer or a texture pack left in the renderer's folder
+        # Only with a list, because one of the game's own files is in this folder too
+        $expected = @(if ($HasList) { Read-ListFile $LIST_FILE })
+        $folder = Join-Path $GAME_DIR 'System\GD3D11'
+        $others = @(if ($HasList -and $Item.Name -notin $recorded -and (Test-Path -LiteralPath $folder)) {
+                $keep = $expected + $content.System.Path + 'System\GD3D11\UserSettings.ini' + @($old.Files.Path)
+                Get-ChildItem -LiteralPath $folder -Recurse -File -Force |
+                    ForEach-Object { $_.FullName.Substring($GAME_DIR.Length + 1) } | Where-Object { $_ -notin $keep }
+            })
+        $move = $others -and -not $WhatIfPreference -and
+            ($CLEANUP -or (Read-YesNo (Get-Text 'System\GD3D11 has {0} other files, left over from a renderer or a texture pack. Move them to the backup folder?' $others.Count) -DefaultYes))
+
+        foreach ($name in @($Item.Name) + $picked) {
+            $items = if ($name -eq $Item.Name) { $content.System } else { $content.Optional[$name] }
+            if (Test-ExtraCurrent $name $items) { Write-Log (Get-Text '{0} is already installed and up to date' $name) }
+            else { Install-Extra -Name $name -Source $release.Page -Version $release.Tag -Items $items -Replaces $(if ($name -eq $Item.Name) { $old.Name }) }
+        }
+
+        if ($move) {
+            foreach ($path in $others) {
+                Backup-GameFile $path 'replaced' -Move
+                Add-LogLine "MOVED      $path"
+                Remove-EmptyDir ([IO.Path]::GetDirectoryName((Join-Path $GAME_DIR $path)))
+            }
+            # Uninstalling must not bring back only a part of the old renderer
+            $extras = @(Get-Extra)
+            foreach ($file in ($extras | Where-Object { $_.Name -eq $Item.Name }).Files) {
+                if ($file.Path -notin $expected) { $file.Original = '' }
+            }
+            Save-Extra $extras
+            Write-Log (Get-Text 'Moved {0} files of the old renderer to the backup folder' $others.Count)
+        }
+        elseif ($others) { Write-LogWarning (Get-Text 'System\GD3D11 still has {0} other files. If the graphics have problems, these may be the reason.' $others.Count) }
+
+        if ($old -and -not $WhatIfPreference) {
+            Write-Log (Get-Text 'Uninstalled {0}' $old.Name) -ForegroundColor Green
+            $settings = 'System\GD3D11\UserSettings.ini'
+            if (Test-Path -LiteralPath (Join-Path $GAME_DIR $settings)) { Write-Log (Get-Text 'Your settings from the other renderer are still in {0}. If the graphics look wrong, delete that file.' $settings) }
+            $left = @(Get-Extra | Where-Object { $_.Source -eq $old.Source } | ForEach-Object { $_.Name }) -join ', '
+            if ($left) { Write-Hint (Get-Text 'Optional plugins that came with {0} are still installed: {1}. To remove them,' $old.Name $left) "Uninstall $left" }
+        }
+        $rest = @($optional | Where-Object { $_ -notin $picked })
+        if ($rest -and -not $RENDERER_PLUGINS -and -not $RECOMMENDED_EXTRAS) { Write-Hint (Get-Text 'Optional plugins were left out: {0}. To choose from them,' ($rest -join ', ')) 'RendererPlugins' }
+    }
+
+    # ---- Visual C++ runtime ----
 
     # Returns the installed version of the Visual C++ runtime for 32-bit programs, or nothing.
     function Get-VcRuntime {
@@ -1001,10 +1596,10 @@ Examples:
         }
     }
 
-    # Warns if these DLLs need a newer runtime than the installed one. What is "game" or "renderer".
+    # Returns the version of the runtime that these DLLs need, or nothing if they do not use it.
     # Microsoft requires a runtime that is at least as new as the tools a DLL was built with. Their
     # version is in the DLL's header, 26 bytes after its "PE" mark.
-    function Show-RuntimeWarning([string]$What, [string[]]$Paths) {
+    function Get-NeededRuntime([string[]]$Paths) {
         $needed = [version]'14.0'
         $uses = $false
         foreach ($path in ($Paths | Where-Object { $_ -like '*.dll' })) {
@@ -1018,67 +1613,297 @@ Examples:
             $version = [version]"$($bytes[$header + 26]).$($bytes[$header + 27])"
             if ($version.Major -eq 14 -and $version -gt $needed) { $needed = $version }
         }
-        if (-not $uses) { return }
-        $name = if ($What -eq 'game') { T 'the game' } else { T 'the renderer' }
+        if ($uses) { return $needed }
+    }
+
+    # Returns the DLLs in System. The renderer and other extras may be among them.
+    function Get-SystemDll {
+        $system = Join-Path $GAME_DIR 'System'
+        if (Test-Path -LiteralPath $system) { (Get-ChildItem -LiteralPath $system -Filter '*.dll' -File).FullName }
+    }
+
+    # Warns if these DLLs need a newer runtime than the installed one. What is "game", "renderer" or a name.
+    # The game, the renderer and a tool often need the same one, so it warns only once in a run.
+    function Show-RuntimeWarning([string]$What, [string[]]$Paths) {
+        $needed = Get-NeededRuntime $Paths
+        if (-not $needed -or $needed -le $WARNED.Runtime) { return }
+        $name = switch ($What) { 'game' { Get-Text 'the game' } 'renderer' { Get-Text 'the renderer' } default { $What } }
         $installed = Get-VcRuntime
         if (-not $installed) {
-            Write-LogWarning (T 'The Microsoft Visual C++ runtime (x86) is missing, but {0} needs it.' $name)
+            Write-LogWarning (Get-Text 'The Microsoft Visual C++ runtime (x86) is missing, but {0} needs it.' $name)
         }
         elseif ([version]"$($installed.Major).$($installed.Minor)" -lt $needed) {
-            Write-LogWarning (T 'The Microsoft Visual C++ runtime (x86) is version {0}.{1}, but {2} was built with {3}. The game may not start.' $installed.Major $installed.Minor $name $needed)
+            Write-LogWarning (Get-Text 'The Microsoft Visual C++ runtime (x86) is version {0}.{1}, but {2} was built with {3}. The game may not start.' $installed.Major $installed.Minor $name $needed)
         }
         else { return }
-        Write-Hint (T 'To install the current one (step 5),') 'Steps'
+        $WARNED.Runtime = $needed
+        Write-Hint (Get-Text 'To install the current one (step 5),') 'Steps'
     }
 
     function Install-VcRuntime {
-        Write-Log (T '   Downloading {0}' $RuntimeFile)
-        $url = $RuntimeUrl.Replace('/tag/', '/download/') + "/$RuntimeFile"
-        $file = Save-WebFile $url $RuntimeFile
+        Write-Log (Get-Text '   Downloading {0}' $RUNTIME_FILE)
+        $url = $RUNTIME_URL.Replace('/tag/', '/download/') + "/$RUNTIME_FILE"
+        $file = Save-WebFile $url $RUNTIME_FILE
         # Open from before the check until the installer has ended, so that no other program can replace the
         # file in between and get admin rights
         $lock = [IO.File]::Open($file, 'Open', 'Read', 'Read')
         try {
-            Assert-Sha256 $file $RuntimeSha256 $url
-            Write-Log (T '   Installing. This can take a few minutes.')
+            Assert-Hash $file $RUNTIME_SHA256 $url
+            Write-Log (Get-Text '   Installing. This can take a few minutes.')
             $code = Start-Program $file '/y' -Admin    # shows its progress and asks nothing
         }
         finally { $lock.Dispose() }
         # The package does not document its exit codes, so look at the result instead
-        Add-LogLine "$RuntimeFile ended with code $code"
-        if (-not (Get-VcRuntime)) { throw (T 'The runtime (x86) is still not installed.') }
+        Add-LogLine "$RUNTIME_FILE ended with code $code"
+        if (-not (Get-VcRuntime)) { throw (Get-Text 'The runtime (x86) is still not installed.') }
     }
 
     # ---- The authors' troubleshooting steps ----
 
-    # Compares game files with Steam's own checksums. Returns the paths that are different or missing in
-    # Changed, and the ones that could be compared in Known.
-    function Compare-SteamFile([string[]]$Paths) {
-        $result = [PSCustomObject]@{ Known = @(); Changed = @() }
-        try { $cache = Join-Path (Get-SteamDir) 'depotcache' } catch { return $result }
-        foreach ($manifest in (Get-InstalledManifest $GameDir)) {
-            $manifestPath = Join-Path $cache "$manifest.manifest"
-            if (-not (Test-Path -LiteralPath $manifestPath)) { continue }
-            try { $files = @(Read-DepotManifest $manifestPath) } catch { Write-LogWarning $_.Exception.Message; continue }
-            foreach ($file in $files) {
-                if (-not $file.Sha1 -or $file.Path -notin $Paths) { continue }
-                $local = Join-Path $GameDir $file.Path
-                try { $same = (Test-Path -LiteralPath $local) -and (Get-Sha $local 'SHA1') -eq $file.Sha1 }
-                catch { Write-ReadWarning $local $_; continue }
-                $result.Known += $file.Path
-                if (-not $same) { $result.Changed += $file.Path }
+    # Goes through the authors' six steps. Some of them end it early, if the game works by then.
+    function Show-Step {
+        # Asks, then does it. Returns whether it was done. A failure does not stop the other steps.
+        function Invoke-Offer([string]$Question, [scriptblock]$Action) {
+            if (-not (Read-YesNo "   $Question")) { return $false }
+            try { & $Action | Out-Null; return $true }
+            catch { Write-Bad $_.Exception.Message; return $false }
+        }
+        # Returns whether the game works already, so that nothing is changed without a need
+        function Confirm-GameWorks {
+            Write-Log ''
+            Write-Log (Get-Text 'Now try the game, before you go on here.') -ForegroundColor Cyan
+            Write-Log (Get-Text '   The next steps change the whole PC, not only the game. If the game works, you do not need them.')
+            if (-not (Read-YesNo (Get-Text '   Does the game work now?'))) { return $false }
+            Write-Log (Get-Text '   Good. Then the script stops here and changes nothing else. If there is a problem later, start these steps again.') -ForegroundColor Green
+            return $true
+        }
+        $verifyText = Get-VerifyText
+        $gog = Test-GogGame $GAME_DIR
+        # Another game in the same Steam library must not be taken for Archolos here
+        $installed = $gog -or ([bool](Read-SteamAppFile $GAME_DIR) -and (Split-Path $GAME_DIR -Leaf) -eq $INSTALL_DIR_NAME)
+
+        Write-Log (Get-Text 'Recommended setup from the game''s authors, step by step. They ask you to do all of it.')
+        Write-Log (Get-Text 'You decide about each step. Nothing changes without your yes, and Enter skips a step.')
+
+        Write-Log ''
+        Write-Log (Get-Text '1. Reinstall the game completely, so that no old files are left.')
+        Write-Log ''
+        Write-Log (Get-Text '   RECOMMENDED by the authors: a full reinstall. You do this yourself:') -ForegroundColor Cyan
+        if ($GAME_DIR) {
+            $saves = @(Get-ChildItem -LiteralPath $GAME_DIR -Directory -Filter 'saves*')
+            foreach ($folder in $saves) { Write-Log (Get-Text '   - Copy your saves to another place: {0}' $folder.FullName) }
+            if (-not $saves) { Write-Log (Get-Text '   - There are no saves in the game folder that you need to copy.') }
+        }
+        else { Write-Log (Get-Text '   - Copy your saves to another place. They are in the game folder, in a folder that starts with "saves".') }
+        if ($gog) { Write-Log (Get-Text '   - In GOG Galaxy, open the game > button next to Play > Manage installation > Uninstall. Without GOG Galaxy, uninstall the game in the settings of Windows.') }
+        else { Write-Log (Get-Text '   - In Steam, right-click the game > Manage > Uninstall.') }
+        if ($GAME_DIR) { Write-Log (Get-Text '   - Delete the game folder if it is still there: {0}' $GAME_DIR) }
+        else { Write-Log (Get-Text '   - Delete the game folder if it is still there.') }
+        Write-Log (Get-Text '   - Do steps 3 and 4 below before you install the game again, so that Windows leaves the new files alone.')
+        Write-Log (Get-Text '   - Install the game again, and copy your saves back.')
+
+        Write-Log ''
+        Write-Log (Get-Text '   ALTERNATIVE without downloading the whole game again:') -ForegroundColor Cyan
+        $hadQuestion = $false
+        if ($installed) {
+            Write-Log (Get-Text '   This script moves files that do not belong to the game to a backup folder, and Steam or GOG Galaxy verifies the rest after step 3. Your saves stay where they are.')
+            Write-Log ''
+            try {
+                Confirm-FileList
+                [void](Test-GameFile)
+                if ($FILE_COUNT.Unexpected -gt 0) {
+                    $hadQuestion = $true
+                    Show-MoveInfo '   '
+                    # The same as -Cleanup, with the same safety checks
+                    [void](Invoke-Offer (Get-Text 'Move all of these to a backup folder next to the game?') {
+                            Assert-GameClosed
+                            Confirm-FileList
+                            try { [void](Test-GameFile -Move) }
+                            finally { if (Test-Path -LiteralPath $BACKUP_DIR) { Write-Log (Get-Text '   Backup: {0}' $BACKUP_DIR) } }
+                        })
+                }
+                elseif (-not (Get-NewestListVersion)) { Write-Log (Get-Text '   There is nothing to move now.') }
+                if (Get-Extra) { Write-Hint (Get-Text '   What this script installed stays. To remove it too,') 'Uninstall all' }
+            }
+            catch { Write-Bad $_.Exception.Message }
+        }
+        else { Write-Log (Get-Text '   Not possible here, because neither Steam nor GOG has installed the game in this folder.') }
+        # Without a stop, this step would scroll away before the first question
+        if (-not $hadQuestion) { [void](Read-Answer (Get-Text '   Press Enter to go on with step 2')) }
+
+        Write-Log ''
+        Write-Log (Get-Text '2. Do not add Union yourself. Version 2.0 of the game already includes it.')
+        if ($GAME_DIR) {
+            $union = Compare-SteamFile $UNION_FILES
+            if (-not $union.Known) { Write-Log (Get-Text '   Could not check this, because there is no data about the original files on this PC.') }
+            elseif ($union.Changed) {
+                Write-Bad (Get-Text 'These files are missing or not the ones from Steam: {0}' ($union.Changed -join ', '))
+                Write-Log "   $verifyText"
+            }
+            else { Write-Good (Get-Text 'The game''s own Union is in place.') }
+        }
+
+        Show-DefenderStep $installed
+
+        # After the exclusions, so that they are there before Steam brings files back
+        if ($installed) {
+            Write-Log ''
+            Write-Log (Get-Text 'Last part of the alternative in step 1: {0} can compare all game files now and download only the ones that are missing or changed. You do not need this after a full reinstall. It may reset your settings in Gothic.ini.' $(if ($gog) { 'GOG Galaxy' } else { 'Steam' }))
+            if ($gog) { Write-Log "   $verifyText" }
+            elseif (Invoke-Offer (Get-Text 'Let Steam verify the game files now?') { Start-Program "steam://validate/$APP_ID" }) {
+                Write-Log (Get-Text '   Steam is checking the files. Wait until it is done.')
+                if (-not (Test-SystemZip $GAME_DIR)) { Write-Log (Get-Text '   The next time you check the game files, the script offers to save the System folder, so that you can restore it later.') }
             }
         }
-        return $result
+        if ($GAME_DIR -and (Test-Path -LiteralPath $GAME_DIR) -and (Confirm-GameWorks)) { return }
+
+        Write-Log ''
+        Write-Log (Get-Text '4. Turn off Smart App Control in Windows Security, so that it does not block the game.')
+        $control = Get-SmartAppControl
+        if (-not $control) { Write-Good (Get-Text 'Smart App Control was not found on this PC.') }
+        elseif ($control -eq 'Off') { Write-Good (Get-Text 'Smart App Control is off.') }
+        else {
+            if ($control -eq 'On') { Write-Bad (Get-Text 'Smart App Control is on.') }
+            else { Write-Bad (Get-Text 'Smart App Control is in evaluation mode. It does not block anything yet, but Windows may turn it on by itself.') }
+            Write-Log (Get-Text '   This script does not change it, because it protects the whole PC and has no exceptions for single programs. On some versions of Windows, you can only turn it on again by resetting Windows.') -ForegroundColor Yellow
+            Write-Log (Get-Text '   To turn it off: Windows Security > App & browser control > Smart App Control settings > Off')
+            if ((Invoke-Offer (Get-Text 'Open this page in Windows Security now?') { Start-Program 'windowsdefender://smartapp/' }) -and $GAME_DIR -and (Confirm-GameWorks)) { return }
+        }
+
+        Write-Log ''
+        Write-Log (Get-Text '5. Reinstall the Microsoft Visual C++ Redistributable All-in-One, so that all libraries are up to date.')
+        $runtime = Get-VcRuntime
+        $needed = if ($GAME_DIR) { Get-NeededRuntime (Get-SystemDll) }
+        if (-not $runtime) { Write-Bad (Get-Text 'The current runtime (x86) is not installed.') }
+        elseif (-not $needed) { Write-Log (Get-Text '   Installed now: version {0} (x86)' $runtime) }
+        elseif ([version]"$($runtime.Major).$($runtime.Minor)" -ge $needed) { Write-Good (Get-Text 'Installed now: version {0} (x86). The game does not need a newer one.' $runtime) }
+        else { Write-Bad (Get-Text 'Installed now: version {0} (x86), but the game was built with {1}. It may not start.' $runtime $needed) }
+        Write-Log (Get-Text '   To do it yourself: {0} from {1}' $RUNTIME_FILE $RUNTIME_URL)
+        if ('AMD64' -in $env:PROCESSOR_ARCHITECTURE, $env:PROCESSOR_ARCHITEW6432) {
+            Write-Log (Get-Text '   The package (33 MB) is made by abbodi1406, not by Microsoft. It replaces the installed versions with the current ones, for all programs on this PC.')
+            if (Invoke-Offer (Get-Text 'Download and install it now? Windows will ask for permission.') { Install-VcRuntime }) { Write-Good (Get-Text 'The installer has finished. Installed now: version {0} (x86)' (Get-VcRuntime)) }
+        }
+
+        Write-Log ''
+        Write-Log (Get-Text '6. Make sure that the game supports your language.')
+        if ($gog) { Show-GogLanguage; return }
+        $state = Get-LanguageState
+        if ($state.HasFiles) { Write-Good (Get-Text 'Steam is set to {0}, and the game has files for it.' $state.Name) }
+        elseif ($state) { Write-Bad (Get-Text 'Steam is set to {0}, but the {1} has no files for it.' $state.Name $state.Branch) }
+        Write-Hint (Get-Text '   For the languages on each Steam branch, and how to switch,') 'Language'
+        if (-not $installed) { Write-Log (Get-Text '   For the GOG version, see the news channel on the authors'' server.') }
     }
 
-    # The same as -Cleanup, with the same safety checks, as a part of -Steps
-    function Invoke-StepCleanup {
-        if (Get-Process -Name 'Gothic2' -ErrorAction SilentlyContinue) { throw (T 'Gothic2.exe is running. Close the game and try again. Nothing was changed.') }
-        $Cleanup = $true
-        Confirm-FileList
-        [void](Test-GameFile)
-        Write-Log (T '   Backup: {0}' $BackupDir)
+    # Step 3. The user picks what to exclude: the folder, only the program files, or nothing. Installed says
+    # whether the folder is the one that Steam or GOG has installed the game to.
+    function Show-DefenderStep([bool]$Installed) {
+        $byHand = Get-Text 'Windows Security > Virus & threat protection > Manage settings > Add or remove exclusions'
+        Write-Log ''
+        Write-Log (Get-Text '3. Add the game to the exclusions of Windows Defender, so that it is not blocked or scanned.')
+        Write-Log (Get-Text '   The authors ask for KmLib.dll, Gothic2.exe and the whole game folder.')
+        $active = Show-DefenderStatus
+        $folder = if ($GAME_DIR) { $GAME_DIR } else { Get-FutureGameDir }
+        if (-not $folder) {
+            Write-Log (Get-Text '   Skipped, because the game folder is not known. To add it yourself: {0}' $byHand)
+            return
+        }
+        # An exclusion lowers the protection. So a wrong -GameDir, such as a whole drive, must not get one. The
+        # future folder can be there already, with nothing but the saves in it.
+        if ($GAME_DIR -and -not $Installed -and -not ($GAME_MARKERS | Where-Object { Test-Path -LiteralPath (Join-Path $folder $_) })) {
+            Write-Log (Get-Text '   Skipped, because Archolos was not found in this folder: {0}. To add an exclusion yourself: {1}' $folder $byHand)
+            return
+        }
+
+        $files = @(Get-ExclusionFile $folder)
+        foreach ($file in $files) { Add-LogLine ('   {0,-51}{1}' -f $file.Path, $file.State) }
+        $seen = Get-SeenExclusion
+        $seenFiles = @($files | Where-Object { $seen[(Join-Path $folder $_.Path)] })
+        $last = if ($seen[$folder]) { Get-Text 'the game folder ({0})' $seen[$folder] }
+        elseif ($seenFiles.Count -gt 2) { Get-Text '{0} program files of the game' $seenFiles.Count }
+        elseif ($seenFiles) { ($seenFiles | ForEach-Object { "$([IO.Path]::GetFileName($_.Path)) ($($seen[(Join-Path $folder $_.Path)]))" }) -join ', ' }
+        # If it has not looked yet, there is nothing to say: Windows shows the list only with admin rights
+        if ($last) { Write-Log (Get-Text '   Excluded when this script last looked: {0}' $last) }
+
+        # The player may have uninstalled the game after step 1
+        if ($GAME_DIR -and (Test-Path -LiteralPath $GAME_DIR)) {
+            $verifyText = Get-VerifyText
+            $gone = @($files | Where-Object { $_.State -eq 'missing' } | ForEach-Object { $_.Path })
+            if ($gone) {
+                Write-Bad (Get-Text 'Missing: {0}. Windows Defender may have removed it. Add the exclusion first, then get the original back.' ($gone -join ', '))
+                Write-Log "   $verifyText"
+            }
+            $changed = @($files | Where-Object { $_.State -eq 'changed' } | ForEach-Object { $_.Path })
+            if ($changed) {
+                Write-Bad (Get-Text 'Not the original: {0}. Get the original back before you exclude it. Choice 2 leaves it out.' ($changed -join ', '))
+                if ($seen[$folder] -or ($seenFiles.Path | Where-Object { $_ -in $changed })) { Write-Log (Get-Text '   It was excluded before. Remove that exclusion until you have the original, so that Windows Defender can check the file.') }
+            }
+            if ($changed -like 'System\*') { Write-Log "   $verifyText" }
+            if ($changed -like 'Data\*') { Write-Log (Get-Text '   Delete the file in Data\$Templates$. The game unpacks it again when it starts.') }
+        }
+
+        if (-not $active) { return }
+        Write-Log ''
+        Write-Log (Get-Text '   1. The whole game folder, as the authors ask: {0}' $folder)
+        Write-Log (Get-Text '      Windows Defender then checks nothing in it, also not the plugins you download.')
+        Write-Log (Get-Text '   2. Only the program files of the game: Gothic2.exe, KmLib.dll and the plugins that come with it.')
+        Write-Log (Get-Text '      Windows Defender still checks everything else.')
+        Write-Log (Get-Text '   To undo this, or to do it yourself: {0}' $byHand)
+        if (-not (Get-Command Add-MpPreference -ErrorAction SilentlyContinue)) { return }
+        $number = Read-Choice (Get-Text '   What do you want to exclude, 1 or 2? Windows will ask for permission. Enter = nothing') 2
+        Add-LogLine "   What do you want to exclude, 1 or 2? $(if ($number) { $number } else { 'nothing' })"
+        if (-not $number) { return }
+        $paths = @(if ($number -eq 1) { $folder } else { $files | Where-Object { $_.State -ne 'changed' } | ForEach-Object { Join-Path $folder $_.Path } })
+        try { Add-DefenderExclusion $paths } catch { Write-Bad $_.Exception.Message }
+    }
+
+    # Says whether Windows Defender is on. This can be read without admin rights. Returns whether an exclusion
+    # makes sense: not if another antivirus has taken over.
+    function Show-DefenderStatus {
+        try {
+            $status = Get-MpComputerStatus -ErrorAction Stop
+            if ($status.AMRunningMode -and $status.AMRunningMode -ne 'Normal') {
+                Write-Log (Get-Text '   Windows Defender: not active (mode: {0}), so an exclusion there would do nothing. If you use another antivirus, add the game folder to its exclusions.' $status.AMRunningMode)
+                return $false
+            }
+            if ($status.AMRunningMode -eq 'Normal' -and $status.RealTimeProtectionEnabled) { Write-Log (Get-Text '   Windows Defender: on') }
+            else { Write-Log (Get-Text '   Windows Defender: its real-time protection is off now (mode: {0}). If you use another antivirus, add the exclusions there.' $status.AMRunningMode) }
+        }
+        catch { Write-Log (Get-Text '   Windows Defender: could not be read. It may be turned off. If you use another antivirus, add the exclusions there.') }
+        return $true
+    }
+
+    # Returns the folder that Steam will install the game to, or nothing. With several libraries, asks.
+    function Get-FutureGameDir {
+        $libraries = @(try { Get-SteamLibrary } catch { })    # without Steam, the step is skipped
+        $libraries = @($libraries | Where-Object { Test-Path -LiteralPath "$_\steamapps" })
+        if (-not $libraries) { return }
+        $number = 1
+        if ($libraries.Count -gt 1) {
+            Write-Log (Get-Text '   The game folder was not found. These are your Steam libraries:')
+            for ($i = 0; $i -lt $libraries.Count; $i++) { Write-Log "   $($i + 1). $($libraries[$i])" }
+            $number = Read-Choice (Get-Text '   Number of the one you will install the game to. Enter = skip this step') $libraries.Count
+            if (-not $number) { return }
+        }
+        return "$($libraries[$number - 1])\steamapps\common\$INSTALL_DIR_NAME"
+    }
+
+    # Returns the game's program files that can be excluded in Windows Defender: Path and State. The folder can
+    # also be the one that the game will be installed to.
+    function Get-ExclusionFile([string]$Folder) {
+        $inSystem = @($EXCLUDED_PLUGINS | ForEach-Object { "System\$_" })
+        $steam = Compare-SteamFile ($EXCLUDED_FILES + $inSystem)
+        $archives = try { Get-GameDll } catch { @{} }
+        $paths = $EXCLUDED_FILES + @($inSystem | Where-Object { $_ -in $steam.Known }) + @($EXCLUDED_PLUGINS | ForEach-Object { 'Data\$Templates$\' + $_ })
+        foreach ($path in $paths) {
+            $full = Join-Path $Folder $path
+            $archive = if ($path -like 'Data\*') { $archives[[IO.Path]::GetFileName($path)] }
+            $state = if (-not (Test-Path -LiteralPath $full)) { if ($path -like 'Data\*') { 'not there yet' } else { 'missing' } }
+            elseif ($path -in $steam.Changed) { 'changed' }
+            elseif ($path -in $steam.Known) { 'original' }
+            elseif ($archive) { try { Compare-ArchiveDll $full (Join-Path $Folder "Data\$archive") } catch { 'not checked' } }
+            else { 'not checked' }
+            [PSCustomObject]@{ Path = $path; State = $state }
+        }
     }
 
     # Returns the exclusions this script has seen in Windows Defender: the full path, and when. They come
@@ -1086,30 +1911,12 @@ Examples:
     function Get-SeenExclusion {
         $seen = @{}
         try {
-            foreach ($match in (Select-String -LiteralPath $LogFile -Pattern $ExcludedText -SimpleMatch -Encoding UTF8 -ErrorAction Stop)) {
-                $seen[$match.Line.Substring($match.Line.IndexOf($ExcludedText) + $ExcludedText.Length)] = $match.Line.Substring(0, 19)
+            foreach ($match in (Select-String -LiteralPath $LOG_FILE -Pattern $EXCLUDED_TEXT -SimpleMatch -Encoding UTF8 -ErrorAction Stop)) {
+                $seen[$match.Line.Substring($match.Line.IndexOf($EXCLUDED_TEXT) + $EXCLUDED_TEXT.Length)] = $match.Line.Substring(0, 19)
             }
         }
         catch { $seen = @{} }    # there may be no log
         return $seen
-    }
-
-    # Returns the game's program files that can be excluded in Windows Defender: Path and State.
-    function Get-ExclusionFile {
-        $inSystem = @($ExcludedPlugins | ForEach-Object { "System\$_" })
-        $steam = Compare-SteamFile ($ExcludedFiles + $inSystem)
-        $archives = try { Get-GameDll } catch { @{} }
-        $paths = $ExcludedFiles + @($inSystem | Where-Object { $_ -in $steam.Known }) + @($ExcludedPlugins | ForEach-Object { 'Data\$Templates$\' + $_ })
-        foreach ($path in $paths) {
-            $full = Join-Path $GameDir $path
-            $archive = if ($path -like 'Data\*') { $archives[[IO.Path]::GetFileName($path)] }
-            $state = if (-not (Test-Path -LiteralPath $full)) { if ($path -like 'Data\*') { 'not there yet' } else { 'missing' } }
-            elseif ($path -in $steam.Changed) { 'changed' }
-            elseif ($path -in $steam.Known) { 'original' }
-            elseif ($archive) { try { Compare-ArchiveDll $full (Join-Path $GameDir "Data\$archive") } catch { 'not checked' } }
-            else { 'not checked' }
-            [PSCustomObject]@{ Path = $path; State = $state }
-        }
     }
 
     # Lets a PowerShell window with admin rights look for paths in the exclusions of Windows Defender, and
@@ -1124,88 +1931,10 @@ Examples:
             "`$now = (Get-MpPreference).ExclusionPath; if (`$files | Where-Object { `$_ -notin `$now }) { exit 3 } }; exit (10 + `$new.Count)"
         Add-LogLine "   Command with admin rights: $command"
         $code = Start-Program "$PSHOME\powershell.exe" "-NoProfile -Command `"$command`"" -Admin
-        if ($code -lt 10) { throw (T 'Windows Defender did not accept it (code {0}). It may be turned off, or managed by another program.' $code) }
-        foreach ($path in $Paths) { Add-LogLine "   $ExcludedText$path" }    # for Get-SeenExclusion
-        $what = if ($Paths.Count -eq 1) { $Paths[0] } else { T 'all {0} files' $Paths.Count }
-        Write-Log (T '   OK: Windows Defender excludes {0}. Added now: {1}' $what ($code - 10)) -ForegroundColor Green
-    }
-
-    # Says whether Windows Defender is on. This can be read without admin rights.
-    function Show-DefenderStatus {
-        try {
-            $status = Get-MpComputerStatus -ErrorAction Stop
-            if ($status.AMRunningMode -eq 'Normal' -and $status.RealTimeProtectionEnabled) { Write-Log (T '   Windows Defender: on') }
-            else { Write-Log (T '   Windows Defender: its real-time protection is off now (mode: {0}). If you use another antivirus, add the exclusions there.' $status.AMRunningMode) }
-        }
-        catch { Write-Log (T '   Windows Defender: could not be read. It may be turned off. If you use another antivirus, add the exclusions there.') }
-    }
-
-    # Returns the folder that Steam will install the game to, or nothing. With several libraries, asks.
-    function Get-FutureGameDir {
-        $libraries = @(try { Get-SteamLibrary } catch { })
-        $libraries = @($libraries | Where-Object { Test-Path -LiteralPath "$_\steamapps" })
-        if (-not $libraries) { return }
-        $number = 1
-        if ($libraries.Count -gt 1) {
-            Write-Log (T '   The game folder was not found. These are your Steam libraries:')
-            for ($i = 0; $i -lt $libraries.Count; $i++) { Write-Log "   $($i + 1). $($libraries[$i])" }
-            $number = Read-Choice (T '   Number of the one you will install the game to. Enter = skip this step') $libraries.Count
-            if (-not $number) { return }
-        }
-        return "$($libraries[$number - 1])\steamapps\common\$InstallDirName"
-    }
-
-    # Step 3. The user picks what to exclude: the folder, only the program files, or nothing.
-    function Show-DefenderStep {
-        $byHand = T 'Windows Security > Virus & threat protection > Manage settings > Add or remove exclusions'
-        Write-Log ''
-        Write-Log (T '3. Add the game to the exclusions of Windows Defender, so that it is not blocked or scanned.')
-        Write-Log (T '   The authors ask for KmLib.dll, Gothic2.exe and the whole game folder.')
-        Show-DefenderStatus
-        # From here on, this function and the ones it calls use the future folder
-        if (-not $GameDir) { $GameDir = Get-FutureGameDir }
-        if (-not $GameDir) {
-            Write-Log (T '   Skipped, because the game folder is not known. To add it yourself: {0}' $byHand)
-            return
-        }
-
-        $files = @(Get-ExclusionFile)
-        foreach ($file in $files) { Add-LogLine ('   {0,-51}{1}' -f $file.Path, $file.State) }
-        $seen = Get-SeenExclusion
-        $seenFiles = @($files | Where-Object { $seen[(Join-Path $GameDir $_.Path)] })
-        $last = if ($seen[$GameDir]) { T 'the game folder ({0})' $seen[$GameDir] }
-        elseif ($seenFiles.Count -gt 2) { T '{0} program files of the game' $seenFiles.Count }
-        elseif ($seenFiles) { ($seenFiles | ForEach-Object { "$([IO.Path]::GetFileName($_.Path)) ($($seen[(Join-Path $GameDir $_.Path)]))" }) -join ', ' }
-        else { T 'not known, because Windows shows the list only with admin rights' }
-        Write-Log (T '   Excluded when this script last looked: {0}' $last)
-
-        if (Test-Path -LiteralPath $GameDir) {
-            $gone = @($files | Where-Object { $_.State -eq 'missing' } | ForEach-Object { $_.Path })
-            if ($gone) {
-                Write-Bad (T 'Missing: {0}. Windows Defender may have removed it. Add the exclusion first, then get the original back.' ($gone -join ', '))
-                Write-Log "   $VerifyText"
-            }
-            $changed = @($files | Where-Object { $_.State -eq 'changed' } | ForEach-Object { $_.Path })
-            if ($changed) {
-                Write-Bad (T 'Not the original: {0}. Get the original back before you exclude it. Choice 2 leaves it out.' ($changed -join ', '))
-                if ($seen[$GameDir] -or ($seenFiles.Path | Where-Object { $_ -in $changed })) { Write-Log (T '   It was excluded before. Remove that exclusion until you have the original, so that Windows Defender can check the file.') }
-            }
-            if ($changed -like 'System\*') { Write-Log "   $VerifyText" }
-            if ($changed -like 'Data\*') { Write-Log (T '   Delete the file in Data\$Templates$. The game unpacks it again when it starts.') }
-        }
-
-        Write-Log ''
-        Write-Log (T '   1. The whole game folder, as the authors ask: {0}' $GameDir)
-        Write-Log (T '      Windows Defender then checks nothing in it, also not the plugins you download.')
-        Write-Log (T '   2. Only the program files of the game: Gothic2.exe, KmLib.dll and the plugins that come with it.')
-        Write-Log (T '      Windows Defender still checks everything else.')
-        Write-Log (T '   To undo this, or to do it yourself: {0}' $byHand)
-        if (-not (Get-Command Add-MpPreference -ErrorAction SilentlyContinue)) { return }
-        $number = Read-Choice (T '   What do you want to exclude, 1 or 2? Windows will ask for permission. Enter = nothing') 2
-        Add-LogLine "   What do you want to exclude, 1 or 2? $(if ($number) { $number } else { 'nothing' })"
-        if (-not $number) { return }
-        $paths = @(if ($number -eq 1) { $GameDir } else { $files | Where-Object { $_.State -ne 'changed' } | ForEach-Object { Join-Path $GameDir $_.Path } })
-        try { Add-DefenderExclusion $paths } catch { Write-Bad $_.Exception.Message }
+        if ($code -lt 10) { throw (Get-Text 'Windows Defender did not accept it (code {0}). It may be turned off, or managed by another program.' $code) }
+        foreach ($path in $Paths) { Add-LogLine "   $EXCLUDED_TEXT$path" }    # for Get-SeenExclusion
+        $what = if ($Paths.Count -eq 1) { $Paths[0] } else { Get-Text 'all {0} files' $Paths.Count }
+        Write-Log (Get-Text '   OK: Windows Defender excludes {0}. Added now: {1}' $what ($code - 10)) -ForegroundColor Green
     }
 
     # Returns On, Evaluation or Off, or nothing if this Windows does not have it. Microsoft documents these
@@ -1215,199 +1944,92 @@ Examples:
         if ($null -ne $state) { return @{ 0 = 'Off'; 1 = 'On'; 2 = 'Evaluation' }[[int]$state] }
     }
 
-    function Show-Step {
-        function Write-Good([string]$Text) { Write-Log (T '   OK: {0}' $Text) -ForegroundColor Green }
-        function Write-Bad([string]$Text) { Write-Log (T '   PROBLEM: {0}' $Text) -ForegroundColor Yellow }
-        # Asks, then does it. Returns whether it was done. A failure does not stop the other steps.
-        function Invoke-Offer([string]$Question, [scriptblock]$Action) {
-            if (-not (Read-YesNo "   $Question")) { return $false }
-            try { & $Action | Out-Null; return $true }
-            catch { Write-Bad $_.Exception.Message; return $false }
+    # ---- Languages of the game ----
+
+    # Shows the languages on each branch, then the steps for the wanted one. Without a name, asks for it.
+    function Show-LanguageAdvice([string]$Wanted) {
+        if (Test-GogGame $GAME_DIR) { Show-GogLanguage; return }
+        $choice = Get-SteamChoice $GAME_DIR
+        Write-Log (Get-Text 'Looking up the current languages on Steam...')
+        try { $list = @(Get-CurrentLanguage); $source = Get-Text 'Steam data from just now' }
+        catch {
+            $list = $GAME_LANGUAGES
+            $source = Get-Text 'as of {0}' $GAME_LANGUAGES_DATE
+            Write-LogWarning (Get-Text 'Could not get current data: {0} Showing what Steam had on {1}.' $_.Exception.Message $GAME_LANGUAGES_DATE)
         }
-        $VerifyText = T 'In Steam, right-click the game > Properties > Installed Files > Verify integrity of game files.'
-        # Another game in the same Steam library must not be taken for Archolos here
-        $installed = [bool](Read-SteamAppFile $GameDir) -and (Split-Path $GameDir -Leaf) -eq $InstallDirName
-
-        Write-Log (T 'Recommended setup from the game''s authors, step by step. They ask you to do all of it.')
-        Write-Log (T 'You decide about each step. Nothing changes without your yes, and Enter skips a step.')
+        $list = @($list)
+        $lang = if ($Wanted) { Resolve-Language $Wanted $list }
 
         Write-Log ''
-        Write-Log (T '1. Reinstall the game completely, so that no old files are left.')
-        Write-Log ''
-        Write-Log (T '   RECOMMENDED by the authors: a full reinstall. You do this yourself in Steam:') -ForegroundColor Cyan
-        if ($GameDir) {
-            $saves = @(Get-ChildItem -LiteralPath $GameDir -Directory -Filter 'saves*')
-            foreach ($folder in $saves) { Write-Log (T '   - Copy your saves to another place: {0}' $folder.FullName) }
-            if (-not $saves) { Write-Log (T '   - There are no saves in the game folder that you need to copy.') }
+        Write-Log (Get-Text 'Languages on Steam, {0}' $source)
+        $shown = @('public', 'crowdin', $OLD_BRANCH) + $choice.Branch | Select-Object -Unique
+        $names = @($list | ForEach-Object { Get-Text $_.Name })
+        $base = Get-Text 'base branch'
+        $first = ($names | Measure-Object Length -Maximum).Maximum + 2
+        $first = [Math]::Max(24, $first)
+        $width = [Math]::Max(14, $base.Length + 2)
+        $rows = @(, (@('', (Get-Text 'Language')) + ($shown -replace '^public$', $base)))
+        for ($i = 0; $i -lt $list.Count; $i++) {
+            $rows += , (@(('{0,3}.' -f ($i + 1)), $names[$i]) + @($shown | ForEach-Object { if ($list[$i].Branches -contains $_) { Get-Text 'yes' } else { '-' } }))
         }
-        else { Write-Log (T '   - Copy your saves to another place. They are in the game folder, in a folder that starts with "saves".') }
-        Write-Log (T '   - In Steam, right-click the game > Manage > Uninstall.')
-        if ($GameDir) { Write-Log (T '   - Delete the game folder if it is still there: {0}' $GameDir) }
-        else { Write-Log (T '   - Delete the game folder if it is still there.') }
-        Write-Log (T '   - Do steps 3 and 4 below before you install the game again, so that Windows leaves the new files alone.')
-        Write-Log (T '   - Install the game again in Steam, and copy your saves back.')
-
+        function Format-Row([string[]]$Cells) { $Cells[0].PadRight(5) + $Cells[1].PadRight($first) + -join ($Cells | Select-Object -Skip 2 | ForEach-Object { $_.PadRight($width) }) }
+        foreach ($row in $rows) {
+            Write-Host (Format-Row $row)
+            Add-LogLine (Format-Row @($row | ForEach-Object { Get-English $_ }))
+        }
         Write-Log ''
-        Write-Log (T '   ALTERNATIVE without downloading the whole game again:') -ForegroundColor Cyan
-        $asked = $false
-        if ($installed) {
-            Write-Log (T '   This script moves files that are not from Steam to a backup folder, and Steam verifies the rest after step 6. Your saves stay where they are.')
+        $now = $list | Where-Object { $_.Id -eq $choice.Language } | ForEach-Object { Get-Text $_.Name }
+        if ($now) { Write-Log (Get-Text 'Steam is set to: {0}, {1}' $now (Get-BranchName $choice.Branch)) }
+        if (-not $lang) {
+            $default = if ($now) { $now } else { Get-Text 'none' }
+            $answer = "$(Read-Answer (Get-Text 'Number or name of the language you want to play in. Enter = {0}' $default))".Trim()
+            if ($answer) { Add-LogLine "Language picked: $answer" }
+            $lang = if ($answer) { Resolve-Language $answer $list } else { $list | Where-Object { $_.Id -eq $choice.Language } }
             Write-Log ''
-            try {
-                Confirm-FileList
-                [void](Test-GameFile)
-                if ($FileCount.Unexpected -gt 0) {
-                    $asked = $true
-                    [void](Invoke-Offer (T 'Use the alternative and move the unexpected files ({0}) to a backup folder now? This includes mods you added yourself.' $FileCount.Unexpected) { Invoke-StepCleanup })
-                }
-                else { Write-Log (T '   There is nothing to move now.') }
-                if (Get-Extra) { Write-Hint (T '   What this script installed stays. To remove it too,') 'Uninstall all' }
-            }
-            catch { Write-Bad $_.Exception.Message }
         }
-        else { Write-Log (T '   Not possible here, because this is not a game folder that Steam has installed.') }
-        # Without a stop, this step would scroll away before the first question
-        if (-not $asked) { [void](Read-Answer (T '   Press Enter to go on with step 2')) }
-
-        Write-Log ''
-        Write-Log (T '2. Do not add Union yourself. Version 2.0 of the game already includes it.')
-        if ($GameDir) {
-            $union = Compare-SteamFile $UnionFiles
-            if (-not $union.Known) { Write-Log (T '   Could not check this, because Steam has no data about these files on this PC.') }
-            elseif ($union.Changed) {
-                Write-Bad (T 'These files are missing or not the ones from Steam: {0}' ($union.Changed -join ', '))
-                Write-Log "   $VerifyText"
-            }
-            else { Write-Good (T 'The game''s own Union is in place.') }
+        if (-not $lang) {
+            if ($MENU) { Write-Log (Get-Text 'For exact steps, choose this again and type a language.') }
+            else { Write-Log (Get-Text 'For exact steps, add a language, such as -Language Spanish.') }
+            return
         }
 
-        Show-DefenderStep
-
-        Write-Log ''
-        Write-Log (T '4. Turn off Smart App Control in Windows Security, so that it does not block the game.')
-        $control = Get-SmartAppControl
-        if (-not $control) { Write-Good (T 'Smart App Control was not found on this PC.') }
-        elseif ($control -eq 'Off') { Write-Good (T 'Smart App Control is off.') }
+        $name = Get-Text $lang.Name
+        $setLanguage = Get-Text 'Properties > General > Language: {0}' $name
+        if ($lang.Branches -contains $choice.Branch) {
+            if ($lang.Id -eq $choice.Language) {
+                Write-Log (Get-Text '{0} is available on this branch. There is nothing to change.' $name) -ForegroundColor Green
+                return
+            }
+            Write-Log (Get-Text '{0} is available on this branch. To switch, right-click the game in Steam:' $name)
+            Write-Log "    $setLanguage"
+        }
         else {
-            if ($control -eq 'On') { Write-Bad (T 'Smart App Control is on.') }
-            else { Write-Bad (T 'Smart App Control is in evaluation mode. It does not block anything yet, but Windows may turn it on by itself.') }
-            Write-Log (T '   This script does not change it, because it protects the whole PC and has no exceptions for single programs. On some versions of Windows, you can only turn it on again by resetting Windows.') -ForegroundColor Yellow
-            Write-Log (T '   To turn it off: Windows Security > App & browser control > Smart App Control settings > Off')
-            [void](Invoke-Offer (T 'Open this page in Windows Security now?') { Start-Program 'windowsdefender://smartapp/' })
-        }
-
-        Write-Log ''
-        Write-Log (T '5. Reinstall the Microsoft Visual C++ Redistributable All-in-One, so that all libraries are up to date.')
-        $runtime = Get-VcRuntime
-        if ($runtime) { Write-Log (T '   Installed now: version {0} (x86)' $runtime) } else { Write-Bad (T 'The current runtime (x86) is not installed.') }
-        Write-Log (T '   To do it yourself: {0} from {1}' $RuntimeFile $RuntimeUrl)
-        if ('AMD64' -in $env:PROCESSOR_ARCHITECTURE, $env:PROCESSOR_ARCHITEW6432) {
-            Write-Log (T '   The package (33 MB) is made by abbodi1406, not by Microsoft. It replaces the installed versions with the current ones, for all programs on this PC.')
-            if (Invoke-Offer (T 'Download and install it now? Windows will ask for permission.') { Install-VcRuntime }) { Write-Good (T 'The installer has finished. Installed now: version {0} (x86)' (Get-VcRuntime)) }
-        }
-
-        Write-Log ''
-        Write-Log (T '6. Make sure that the game supports your language.')
-        $state = Get-LanguageState
-        if ($state.HasFiles) { Write-Good (T 'Steam is set to {0}, and the game has files for it.' $state.Name) }
-        elseif ($state) { Write-Bad (T 'Steam is set to {0}, but the {1} has no files for it.' $state.Name $state.Branch) }
-        Write-Hint (T '   For the languages on each Steam branch, and how to switch,') 'Language'
-        Write-Log (T '   For the GOG version, see the news channel on the authors'' server.')
-
-        # Last, so that the exclusions are there before Steam brings files back
-        if ($installed) {
-            Write-Log ''
-            Write-Log (T 'Last part of the alternative in step 1: Steam can compare all game files now and download only the ones that are missing or changed. You do not need this after a full reinstall.')
-            if (Invoke-Offer (T 'Let Steam verify the game files now?') { Start-Program "steam://validate/$AppId" }) {
-                Write-Log (T '   Steam is checking the files. When it is done, check the game files again.')
-                if (-not (Test-SystemZip $GameDir)) { Write-Log (T '   The script then offers to save the System folder, so that you can restore it later.') }
+            $setBase = Get-Text 'Properties > Game Versions & Betas: {0}' 'Default Public Version'
+            $ways = @()
+            if ($lang.Branches -contains 'public') { $ways += , @((Get-Text 'Play in {0} on the base branch.' $name), $setBase, $setLanguage) }
+            if ($lang.Branches -contains 'crowdin') {
+                $ways += , @((Get-Text 'Play in {0} on the "crowdin" branch. It has the latest translations. Text that is not translated yet is in English.' $name), (Get-Text 'Properties > Game Versions & Betas: {0}' 'crowdin'), $setLanguage)
             }
+            if ($lang.Branches -notcontains 'public') {
+                $ways += , @((Get-Text 'Play in {0} on the base branch.' (Get-Text 'English')), $setBase, (Get-Text 'Properties > General > Language: {0}' (Get-Text 'English')))
+            }
+            if ($lang.Branches -contains $OLD_BRANCH) {
+                $ways += , @((Get-Text 'Play the old version in {0}, without the 2.0 update.' $name), (Get-Text 'Properties > Game Versions & Betas: {0}' $OLD_BRANCH), $setLanguage)
+            }
+            Write-Log (Get-Text '{0} is not available on the {1}. Right-click the game in Steam and do one of these:' $name (Get-BranchName $choice.Branch)) -ForegroundColor Yellow
+            for ($i = 0; $i -lt $ways.Count; $i++) {
+                Write-Log "  $($i + 1). $($ways[$i][0])"
+                foreach ($step in $ways[$i][1..2]) { Write-Log "       $step" }
+            }
+            Write-Log (Get-Text 'Back up your saves before you change the branch. A save may not work in another version.')
         }
+        Write-Log (Get-Text 'When Steam has finished downloading, check the game files again.')
+        if ((Read-SteamAppFile $GAME_DIR) -and (Read-YesNo (Get-Text 'Open the game''s properties in Steam now?'))) { Start-Program "steam://gameproperties/$APP_ID" }
     }
 
-    # Unpacks the renderer without touching the game.
-    function Expand-Renderer {
-        $release = Save-Renderer
-        $target = Join-Path $UnpackTo "$RendererName-$($release.Tag)"
-        if (Test-Path -LiteralPath $target) { throw "$target already exists." }
-        if (-not $PSCmdlet.ShouldProcess($target, "Unpack $RendererName $($release.Tag)")) { return }
-        [void][IO.Directory]::CreateDirectory($UnpackTo)
-        Copy-Item -LiteralPath $release.Folder -Destination $target -Recurse
-        Write-Log "Unpacked $RendererName $($release.Tag) to $target" -ForegroundColor Green
-    }
-
-    # Installs the renderer and the optional plugins with the given names. Without names, asks whether to
-    # install it, and shows the optional plugins only with -RendererPlugins.
-    function Install-Renderer([string]$Names) {
-        $release = Save-Renderer
-        $content = Get-RendererContent $release.Folder
-        $optional = @($content.Optional.Keys | Sort-Object)
-        $recorded = @(Get-Extra | ForEach-Object { $_.Name })
-        Write-Log (T '{0} {1}, released {2}: DirectX 11 renderer by Rebrond, based on GD3D11 by SaiyansKing' $RendererName $release.Tag $release.Date)
-        Write-Log (T 'The author says that AI tools helped to make the changes. Details: {0}' $release.Page)
-        Show-RuntimeWarning 'renderer' $content.System.Source
-
-        $hint = -not $Names -and -not $RendererPlugins
-        if (-not $Names) {
-            if (-not (Read-YesNo (T 'Install {0} {1}?' $RendererName $release.Tag) -DefaultYes)) { Write-Log (T 'Nothing was installed.'); return }
-            if ($RendererPlugins -and -not $optional) { Write-Log (T 'This release has no optional plugins.') }
-            if ($RendererPlugins -and $optional) {
-                if ($content.About) { Write-Host ''; Write-Host ([IO.File]::ReadAllText($content.About) -replace '[^\x20-\x7e\r\n\t]') }
-                Write-Host (T 'Optional plugins:')
-                for ($i = 0; $i -lt $optional.Count; $i++) {
-                    Write-Host ('{0,3}. {1}{2}' -f ($i + 1), $optional[$i], $(if ($optional[$i] -in $recorded) { " $(T '[installed]')" }))
-                }
-                $Names = Read-Answer (T 'Numbers or names to add, separated by commas. Enter = none')
-            }
-        }
-        $picked = @(switch ("$Names".Trim()) {
-                'all' { $optional }
-                'none' { }
-                default { Resolve-Name $Names $optional }
-            })
-        # Plugins that are already installed are updated with the renderer
-        $picked += @($optional | Where-Object { $_ -in $recorded -and $_ -notin $picked })
-
-        # Files that another renderer or a texture pack left in the renderer's folder
-        $expected = @(Read-ListFile $ListFile)
-        $folder = Join-Path $GameDir 'System\GD3D11'
-        $others = @(if ($RendererName -notin $recorded -and (Test-Path -LiteralPath $folder)) {
-                $keep = $expected + $content.System.Path + 'System\GD3D11\UserSettings.ini'
-                Get-ChildItem -LiteralPath $folder -Recurse -File -Force |
-                    ForEach-Object { $_.FullName.Substring($GameDir.Length + 1) } | Where-Object { $_ -notin $keep }
-            })
-        $move = $others -and -not $WhatIfPreference -and
-            ($Cleanup -or (Read-YesNo (T 'System\GD3D11 has {0} other files, from another renderer or a texture pack. Move them to the backup folder?' $others.Count) -DefaultYes))
-
-        foreach ($name in @($RendererName) + $picked) {
-            $items = if ($name -eq $RendererName) { $content.System } else { $content.Optional[$name] }
-            if (Test-ExtraCurrent $name $items) { Write-Log (T '{0} is already installed and up to date' $name) }
-            else { Install-Extra $name $release.Page $release.Tag $items }
-        }
-
-        if ($move) {
-            foreach ($path in $others) {
-                Backup-GameFile $path 'replaced' -Move
-                Add-LogLine "MOVED      $path"
-                Remove-EmptyDir ([IO.Path]::GetDirectoryName((Join-Path $GameDir $path)))
-            }
-            # Uninstalling must not bring back only a part of the old renderer
-            $extras = @(Get-Extra)
-            foreach ($file in ($extras | Where-Object { $_.Name -eq $RendererName }).Files) {
-                if ($file.Path -notin $expected) { $file.Original = '' }
-            }
-            Save-Extra $extras
-            Write-Log (T 'Moved {0} files of the old renderer to the backup folder' $others.Count)
-        }
-        elseif ($others) { Write-LogWarning (T 'System\GD3D11 still has {0} other files. If the graphics have problems, these may be the reason.' $others.Count) }
-
-        $rest = @($optional | Where-Object { $_ -notin $picked })
-        if ($hint -and $rest) { Write-Hint (T 'Optional plugins were left out: {0}. To choose from them,' ($rest -join ', ')) 'RendererPlugins' }
-    }
-
-    # Returns $Languages with the branches that have files right now.
+    # Returns the languages with the branches that have files right now, like $GAME_LANGUAGES.
     function Get-CurrentLanguage {
-        $depots = (Get-WebJson $SteamInfoUrl).data.$AppId.depots
+        $depots = (Read-WebText $STEAM_INFO_URL | ConvertFrom-Json).data.$APP_ID.depots
         $current = @(foreach ($depot in $depots.PSObject.Properties) {
                 $id = [string]$depot.Value.config.language
                 # Not from Valve, and shown on screen, so nothing but plain names
@@ -1415,7 +2037,7 @@ Examples:
                 $branches = @(foreach ($m in $depot.Value.manifests.PSObject.Properties) {
                         if ([int64]$m.Value.size -gt 0) { $m.Name }
                     })
-                $name = ($Languages | Where-Object { $_.Id -eq $id }).Name
+                $name = ($GAME_LANGUAGES | Where-Object { $_.Id -eq $id }).Name
                 if (-not $name) { $name = $id.Substring(0, 1).ToUpper() + $id.Substring(1) }
                 [PSCustomObject]@{ Id = $id; Name = $name; Depot = $depot.Name; Branches = $branches }
             })
@@ -1427,124 +2049,120 @@ Examples:
     # Returns the language with the given name or number in the list.
     function Resolve-Language([string]$Text, $List) {
         $Text = $Text.Trim()
-        $lang = $List | Where-Object { $_.Id -eq $Text -or $_.Name -eq $Text -or (T $_.Name) -eq $Text }
+        $lang = $List | Where-Object { $_.Id -eq $Text -or $_.Name -eq $Text -or (Get-Text $_.Name) -eq $Text }
         if (-not $lang -and $Text -match '^\d{1,2}$' -and [int]$Text -ge 1 -and [int]$Text -le $List.Count) { $lang = $List[[int]$Text - 1] }
-        if (-not $lang) { throw (T 'Unknown language: {0}. Known: {1}' $Text (($List | ForEach-Object { T $_.Name }) -join ', ')) }
+        if (-not $lang) { throw (Get-Text 'Unknown language: {0}. Known: {1}' $Text (($List | ForEach-Object { Get-Text $_.Name }) -join ', ')) }
         return $lang
     }
 
-    # Shows the languages on each branch, then the steps for the wanted one. Without a name, asks for it.
-    function Show-LanguageAdvice([string]$Wanted) {
-        $choice = Get-SteamChoice $GameDir
-        Write-Log (T 'Looking up the current languages on Steam...')
-        try { $list = @(Get-CurrentLanguage); $source = T 'Steam data from just now' }
-        catch {
-            $list = $Languages
-            $source = T 'as of {0}' $LanguagesDate
-            Write-LogWarning (T 'Could not get current data: {0} Showing what Steam had on {1}.' $_.Exception.Message $LanguagesDate)
-        }
-        $list = @($list)
-        $lang = if ($Wanted) { Resolve-Language $Wanted $list }
+    # Shows the languages of the GOG version, and how to switch.
+    function Show-GogLanguage {
+        $name = (Get-GogInfo $GAME_DIR).Language
+        if ($name) { Write-Log (Get-Text '   Language of your GOG version: {0}' (Get-Text $name)) }
+        Write-Log (Get-Text '   The GOG version has these languages: {0}' (@($GOG_LANGUAGES.Values | ForEach-Object { Get-Text $_ }) -join ', '))
+        Write-Log (Get-Text '   To switch: in GOG Galaxy, open the game > button next to Play > Manage installation > Configure > Language.')
+        Write-Log (Get-Text '   For the GOG version, see the news channel on the authors'' server.')
+    }
 
-        Write-Log ''
-        Write-Log (T 'Languages on Steam, {0}' $source)
-        $shown = @('public', 'crowdin', 'v1.2.11') + $choice.Branch | Select-Object -Unique
-        $names = @($list | ForEach-Object { T $_.Name })
-        $base = T 'base branch'
-        $first = ($names | Measure-Object Length -Maximum).Maximum + 2
-        $first = [Math]::Max(24, $first)
-        $width = [Math]::Max(14, $base.Length + 2)
-        $rows = @(, (@('', (T 'Language')) + ($shown -replace '^public$', $base)))
-        for ($i = 0; $i -lt $list.Count; $i++) {
-            $rows += , (@(('{0,3}.' -f ($i + 1)), $names[$i]) + @($shown | ForEach-Object { if ($list[$i].Branches -contains $_) { T 'yes' } else { '-' } }))
+    # ---- The list of the game's own files, from Steam or GOG ----
+
+    # Makes sure there is a list for the installed game, and builds it if not. Without one, it throws.
+    function Confirm-FileList {
+        $exists = Test-Path -LiteralPath $LIST_FILE
+        $header = if ($exists) {
+            Get-Content -LiteralPath $LIST_FILE -Encoding UTF8 | Where-Object { $_ -match '^# (Manifests|GOG): ' } | Select-Object -First 1
         }
-        function Format-Row([string[]]$Cells) { $Cells[0].PadRight(5) + $Cells[1].PadRight($first) + -join ($Cells | Select-Object -Skip 2 | ForEach-Object { $_.PadRight($width) }) }
-        foreach ($row in $rows) {
-            Write-Host (Format-Row $row)
-            Add-LogLine (Format-Row @($row | ForEach-Object { Get-English $_ }))
-        }
-        Write-Log ''
-        $now = $list | Where-Object { $_.Id -eq $choice.Language } | ForEach-Object { T $_.Name }
-        if ($now) { Write-Log (T 'Steam is set to: {0}, {1}' $now (Get-BranchName $choice.Branch)) }
-        if (-not $lang) {
-            $default = if ($now) { $now } else { T 'none' }
-            $answer = "$(Read-Answer (T 'Number or name of the language you want to play in. Enter = {0}' $default))".Trim()
-            if ($answer) { Add-LogLine "Language picked: $answer" }
-            $lang = if ($answer) { Resolve-Language $answer $list } else { $list | Where-Object { $_.Id -eq $choice.Language } }
-            Write-Log ''
-        }
-        if (-not $lang) {
-            if ($Menu) { Write-Log (T 'For exact steps, choose this again and type a language.') }
-            else { Write-Log (T 'For exact steps, add a language, such as -Language Spanish.') }
+        $installed = @(Get-InstalledManifest $GAME_DIR) -join ', '
+        $gog = Test-GogGame $GAME_DIR
+
+        # A list without a header is from the player
+        if ($exists -and (-not $header -or (-not $installed -and -not $gog))) {
+            Write-LogWarning (Get-Text 'Could not confirm that the list matches this game version and language.')
             return
         }
-
-        $name = T $lang.Name
-        $setLanguage = T 'Properties > General > Language: {0}' $name
-        if ($lang.Branches -contains $choice.Branch) {
-            if ($lang.Id -eq $choice.Language) {
-                Write-Log (T '{0} is available on this branch. There is nothing to change.' $name) -ForegroundColor Green
-                return
-            }
-            Write-Log (T '{0} is available on this branch. To switch, right-click the game in Steam:' $name)
-            Write-Log "    $setLanguage"
-        }
-        else {
-            $setBase = T 'Properties > Game Versions & Betas: {0}' 'Default Public Version'
-            $options = @()
-            if ($lang.Branches -contains 'public') { $options += , @((T 'Play in {0} on the base branch.' $name), $setBase, $setLanguage) }
-            if ($lang.Branches -contains 'crowdin') {
-                $options += , @((T 'Play in {0} on the "crowdin" branch. It has the latest translations. Text that is not translated yet is in English.' $name), (T 'Properties > Game Versions & Betas: {0}' 'crowdin'), $setLanguage)
-            }
-            if ($lang.Branches -notcontains 'public') {
-                $options += , @((T 'Play in {0} on the base branch.' (T 'English')), $setBase, (T 'Properties > General > Language: {0}' (T 'English')))
-            }
-            if ($lang.Branches -contains 'v1.2.11') {
-                $options += , @((T 'Play the old version in {0}, without the 2.0 update.' $name), (T 'Properties > Game Versions & Betas: {0}' 'v1.2.11'), $setLanguage)
-            }
-            Write-Log (T '{0} is not available on the {1}. Right-click the game in Steam and do one of these:' $name (Get-BranchName $choice.Branch)) -ForegroundColor Yellow
-            for ($i = 0; $i -lt $options.Count; $i++) {
-                Write-Log "  $($i + 1). $($options[$i][0])"
-                foreach ($step in $options[$i][1..2]) { Write-Log "       $step" }
-            }
-            Write-Log (T 'Back up your saves before you change the branch. A save may not work in another version.')
-        }
-        Write-Log (T 'When Steam has finished downloading, run the check again. It will offer to update its file list.')
-        if ((Read-SteamAppFile $GameDir) -and (Read-YesNo (T 'Open the game''s properties in Steam now?'))) { Start-Program "steam://gameproperties/$AppId" }
-    }
-
-    function Read-Varint([byte[]]$Bytes, [ref]$Pos) {
-        [uint64]$value = 0
-        $shift = 0
-        do {
-            $b = $Bytes[$Pos.Value]
-            $Pos.Value++
-            $value = $value -bor ([uint64]($b -band 0x7F) -shl $shift)
-            $shift += 7
-        } while ($b -band 0x80)
-        return $value
-    }
-
-    # Minimal protobuf reader: emits the fields found between Start and End.
-    function Read-ProtoField([byte[]]$Bytes, [int]$Start, [int]$End) {
-        $p = $Start
-        while ($p -lt $End) {
-            $tag = Read-Varint $Bytes ([ref]$p)
-            $field = [PSCustomObject]@{ Id = [int]($tag -shr 3); Value = [uint64]0; Start = 0; Length = 0 }
-            switch ([int]($tag -band 7)) {
-                0 { $field.Value = Read-Varint $Bytes ([ref]$p) }
-                1 { $p += 8 }
-                2 {
-                    $field.Length = [int](Read-Varint $Bytes ([ref]$p))
-                    $field.Start = $p
-                    $p += $field.Length
+        if ($gog) {
+            $exact = Get-GogHeader (Get-GogInfo $GAME_DIR)
+            if ($header -eq $exact) { return }
+            $isRecent = "$header".StartsWith("$exact$GOG_NEWEST_MARK") -and (Get-Item -LiteralPath $LIST_FILE).LastWriteTime -gt (Get-Date).AddDays(-$GOG_NEWEST_DAYS)
+            if (-not $isRecent) {
+                # A no counts until the script is closed, except for the things that need the list
+                $ask = -not $ASKED["GOG $GAME_DIR"] -or $CLEANUP -or -not $OPTIONS
+                if ($ask) { Write-Log (Get-Text 'This is the GOG version. To find missing and unexpected files, the script has to know which files belong to your game. GOG has a list of them. It is a small download, less than 1 MB, and it does not change the game.') }
+                if (-not $ask -or -not (Read-YesNo (Get-Text 'Download the list from GOG now?') -DefaultYes)) {
+                    $ASKED["GOG $GAME_DIR"] = $true
+                    throw (Get-Text 'There is no list from GOG for the installed version.')
                 }
-                5 { $p += 4 }
-                default { throw "Unsupported protobuf wire type at byte $p." }
+                Update-FileList
             }
-            if ($p -gt $End) { throw 'The manifest is truncated.' }
-            $field
+            $newest = Get-NewestListVersion
+            if ($newest) { Write-LogWarning (Get-Text 'There is no list for your version of the game, so the script uses the one for the newest version on GOG: {0}. If you have another version, the result may be wrong.' $newest) }
+            return
         }
+        if (-not $exists -and -not $installed) {
+            throw (Get-Text '{0} does not exist, and it can''t be built because Steam has no data for {1}' $LIST_FILE $GAME_DIR)
+        }
+        if ($header -eq "# Manifests: $installed") { return }
+
+        # With the wrong list, valid game files could look unexpected. There is no question, because this
+        # only reads Steam's data on this PC and writes the script's own file.
+        if ($exists) { Write-Log (Get-Text 'The game has another version, language or DLC than at the last check. So the script reads again from Steam''s data on this PC which files belong to it.') }
+        else { Write-Log (Get-Text 'To find missing and unexpected files, the script has to know which files belong to your game. It reads this from Steam''s data on this PC.') }
+        Update-FileList
+    }
+
+    function Update-FileList {
+        if (Test-GogGame $GAME_DIR) {
+            $info = Get-GogInfo $GAME_DIR
+            $header = Get-GogHeader $info
+            $builds = @((Read-WebText $GOG_BUILDS_URL | ConvertFrom-Json).items)
+            $build = $builds | Where-Object { $info.Build -and "$($_.build_id)" -eq $info.Build } | Select-Object -First 1
+            if (-not $build) {
+                # An old version, or GOG's files in the game folder do not say which one it is. Branches are for tests
+                # and old versions.
+                $build = $builds | Where-Object { $_.link -and -not $_.branch } | Sort-Object date_published -Descending | Select-Object -First 1
+                if (-not $build) { throw (Get-Text 'There is no list from GOG for the installed version.') }
+                $header += $GOG_NEWEST_MARK + ("$($build.version_name), build $($build.build_id)" -replace '[^\w .,()-]')
+            }
+            Save-FileList $header (Get-GogFile $build $info)
+            return
+        }
+        $manifests = @(Get-InstalledManifest $GAME_DIR)
+        if ($manifests.Count -eq 0) { throw "No installed depots found in appmanifest_$APP_ID.acf for $GAME_DIR" }
+        $cache = Join-Path (Get-SteamDir) 'depotcache'
+        $all = @(foreach ($manifest in $manifests) {
+                $path = Join-Path $cache "$manifest.manifest"
+                if (-not (Test-Path -LiteralPath $path)) {
+                    throw (Get-Text 'Steam''s data about the files of your game is not complete on this PC. Run ''Verify integrity of game files'' in Steam, then try again. Missing: {0}' $path)
+                }
+                $files = @(Read-DepotManifest $path)
+                Add-LogLine "Depot ${manifest}: $($files.Count) files"
+                $files.Path
+            })
+        Save-FileList "# Manifests: $($manifests -join ', ')" $all
+    }
+
+    function Save-FileList([string]$Header, [string[]]$Paths) {
+        $all = New-Object 'System.Collections.Generic.SortedSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+        foreach ($path in $Paths) { [void]$all.Add($path) }
+        if ($all.Count -eq 0) { throw 'The manifests contain no files; the list was not written.' }
+        [IO.File]::WriteAllLines($LIST_FILE, [string[]](@('# Expected files, relative to the game directory. Generated by ArcholosTroubleshooting.ps1.', $Header) + @($all)))
+        Add-LogLine "Wrote $($all.Count) paths to $LIST_FILE"
+        Write-Log (Get-Text 'Done. Files that belong to your game: {0}' $all.Count) -ForegroundColor Green
+    }
+
+    # Returns which version the list is for, if that is only GOG's newest one instead of the installed one.
+    # Such a list is good enough for a check. But a cleanup could move files that belong to the game.
+    function Get-NewestListVersion {
+        foreach ($line in (Get-Content -LiteralPath $LIST_FILE -Encoding UTF8)) {
+            if ($line -match "^# GOG: .+$GOG_NEWEST_MARK(.+)") { return $Matches[1] }
+        }
+    }
+
+    function Read-ListFile([string]$Path) {
+        Get-Content -LiteralPath $Path -Encoding UTF8 |
+            ForEach-Object { $_.Trim() } |
+            Where-Object { $_ -and -not $_.StartsWith('#') } |
+            ForEach-Object { $_.Replace('/', '\') }
     }
 
     # Emits the Path and Sha1 of the files in a Steam depot manifest, without directory entries.
@@ -1589,174 +2207,188 @@ Examples:
         return $files
     }
 
-    function Update-FileList {
-        $manifests = @(Get-InstalledManifest $GameDir)
-        if ($manifests.Count -eq 0) { throw "No installed depots found in appmanifest_$AppId.acf for $GameDir" }
-        $cache = Join-Path (Get-SteamDir) 'depotcache'
-        $all = New-Object 'System.Collections.Generic.SortedSet[string]' ([StringComparer]::OrdinalIgnoreCase)
-        foreach ($manifest in $manifests) {
-            $path = Join-Path $cache "$manifest.manifest"
-            if (-not (Test-Path -LiteralPath $path)) {
-                throw (T 'Steam has no cached manifest {0}. Run ''Verify integrity of game files'' in Steam, then try again.' $path)
+    # Minimal protobuf reader: emits the fields found between Start and End.
+    function Read-ProtoField([byte[]]$Bytes, [int]$Start, [int]$End) {
+        $p = $Start
+        while ($p -lt $End) {
+            $tag = Read-Varint $Bytes ([ref]$p)
+            $field = [PSCustomObject]@{ Id = [int]($tag -shr 3); Value = [uint64]0; Start = 0; Length = 0 }
+            switch ([int]($tag -band 7)) {
+                0 { $field.Value = Read-Varint $Bytes ([ref]$p) }
+                1 { $p += 8 }
+                2 {
+                    $field.Length = [int](Read-Varint $Bytes ([ref]$p))
+                    $field.Start = $p
+                    $p += $field.Length
+                }
+                5 { $p += 4 }
+                default { throw "Unsupported protobuf wire type at byte $p." }
             }
-            $files = @(Read-DepotManifest $path)
-            Write-Log (T 'Depot {0}: {1} files' $manifest $files.Count)
-            foreach ($file in $files) { [void]$all.Add($file.Path) }
-        }
-        if ($all.Count -eq 0) { throw 'The manifests contain no files; the list was not written.' }
-        $lines = @('# Expected files, relative to the game directory. Generated by ArcholosTroubleshooting.ps1.',
-            "# Manifests: $($manifests -join ', ')") + @($all)
-        [IO.File]::WriteAllLines($ListFile, [string[]]$lines)
-        Write-Log (T 'Wrote {0} paths to {1}' $all.Count $ListFile) -ForegroundColor Green
-    }
-
-    function Read-ListFile([string]$Path) {
-        Get-Content -LiteralPath $Path -Encoding UTF8 |
-            ForEach-Object { $_.Trim() } |
-            Where-Object { $_ -and -not $_.StartsWith('#') } |
-            ForEach-Object { $_.Replace('/', '\') }
-    }
-
-    # Returns what the user types, or nothing with powershell -NonInteractive.
-    function Read-Answer([string]$Question) {
-        try { return [string](Read-Host $Question) } catch { return }
-    }
-
-    # Asks until the answer is a number from the list. Returns 0 for Enter or no.
-    function Read-Choice([string]$Question, [int]$Count) {
-        while ($true) {
-            $answer = "$(Read-Answer $Question)".Trim()
-            if (-not $answer -or $answer -match '^n\p{L}*$') { return 0 }
-            if ($answer -match '^[1-9]\d?$' -and [int]$answer -le $Count) { return [int]$answer }
-            Write-Host (T 'Not in the list: {0}' $answer) -ForegroundColor Yellow
+            if ($p -gt $End) { throw 'The manifest is truncated.' }
+            $field
         }
     }
 
-    # Enter means the default. Yes needs someone at the keyboard, not just the end of piped input.
-    # The first letter of "yes" in the player's language counts, and y always does.
-    function Read-YesNo([string]$Question, [switch]$DefaultYes) {
-        $y = (T 'y/n').Split('/')[0]
-        $choices = if ($DefaultYes) { "[$($y.ToUpper())/n]" } else { "[$y/N]" }
-        $answer = Read-Answer "$Question $choices"
-        $yes = ($answer -match '^\s*(\p{L})' -and $Matches[1] -in 'y', $y) -or ($DefaultYes -and $null -ne $answer -and -not $answer.Trim() -and -not [Console]::IsInputRedirected)
-        Add-LogLine "$(Get-English $Question) $(if ($yes) { 'yes' } else { 'no' })"
-        return $yes
+    function Read-Varint([byte[]]$Bytes, [ref]$Pos) {
+        [uint64]$value = 0
+        $shift = 0
+        do {
+            $b = $Bytes[$Pos.Value]
+            $Pos.Value++
+            $value = $value -bor ([uint64]($b -band 0x7F) -shl $shift)
+            $shift += 7
+        } while ($b -band 0x80)
+        return $value
     }
 
-    # Makes sure there is a list for the installed game, and offers to build it if not.
-    function Confirm-FileList {
-        $exists = Test-Path -LiteralPath $ListFile
-        $header = if ($exists) {
-            Get-Content -LiteralPath $ListFile -Encoding UTF8 | Where-Object { $_ -like '# Manifests: *' } | Select-Object -First 1
+    # Compares game files with Steam's own checksums. Returns three lists of paths: Known are the ones that
+    # could be compared, and Changed those that are different or missing. Replaced is Changed without text
+    # files, because the game and the player change their settings in them.
+    function Compare-SteamFile([string[]]$Paths) {
+        $result = [PSCustomObject]@{ Known = @(); Changed = @(); Replaced = @() }
+        try { $cache = Join-Path (Get-SteamDir) 'depotcache' } catch { return $result }
+        foreach ($manifest in (Get-InstalledManifest $GAME_DIR)) {
+            $manifestPath = Join-Path $cache "$manifest.manifest"
+            if (-not (Test-Path -LiteralPath $manifestPath)) { continue }
+            try { $files = @(Read-DepotManifest $manifestPath) } catch { Write-LogWarning $_.Exception.Message; continue }
+            foreach ($file in $files) {
+                if (-not $file.Sha1 -or $file.Path -notin $Paths) { continue }
+                $local = Join-Path $GAME_DIR $file.Path
+                try { $same = (Test-Path -LiteralPath $local) -and (Get-Hash $local 'SHA1') -eq $file.Sha1 }
+                catch { Write-ReadWarning $local $_; continue }
+                $result.Known += $file.Path
+                if (-not $same) { $result.Changed += $file.Path }
+            }
         }
-        $installed = @(Get-InstalledManifest $GameDir) -join ', '
-
-        if ($exists -and (-not $header -or -not $installed)) {
-            Write-LogWarning (T 'Could not confirm that the list matches this game version and language.')
-            return
-        }
-        if (-not $exists -and -not $installed) {
-            throw (T '{0} does not exist, and it can''t be built because Steam has no data for {1}' $ListFile $GameDir)
-        }
-        if ($header -eq "# Manifests: $installed") { return }
-
-        if ($exists) { Write-LogWarning (T 'The file list was made for a different game version, language or DLC set.') }
-        else { Write-LogWarning (T 'There is no file list yet.') }
-        if (Read-YesNo (T 'Build a matching list from Steam''s data on this PC? Nothing is downloaded.') -DefaultYes) { Update-FileList; return }
-
-        if (-not $exists) { throw (T 'The check needs a file list. Run again and answer Y, or run with -UpdateList.') }
-        # With the wrong list, valid game files could look unexpected
-        if ($Cleanup -or $Renderer) { throw (T 'This needs a matching file list. Run again and answer Y, or run with -UpdateList. Nothing was changed.') }
+        $result.Replaced = @($result.Changed | Where-Object { $_ -notmatch '\.(ini|d|txt)$' })
+        return $result
     }
 
-    # A new folder for every run. It is only created when a file goes into it.
-    function Get-BackupDir { "${GameDir}_removed\" + (Get-Date -Format 'yyyyMMdd-HHmmss-fff') }
+    # Returns the files of a GOG version, in the language and with the DLC that are installed.
+    function Get-GogFile($Build, $Info) {
+        $depots = @(foreach ($depot in (Read-GogData ("$($Build.link)" -replace '.*/')).depots) {
+                if ($depot.isGogDepot) { continue }    # only GOG's own files about the installation
+                $paths = @((Read-GogData $depot.manifest).depot.items | Where-Object { $_.type -eq 'DepotFile' } | ForEach-Object { "$($_.path)".Replace('/', '\') })
+                foreach ($path in $paths) { if ($path -match '^\\|:|(^|\\)\.\.(\\|\z)' -or -not $path) { throw "a file is outside its folder: $path" } }
+                [PSCustomObject]@{ Product = "$($depot.productId)"; Codes = @($depot.languages); Paths = $paths; There = [bool]($paths | Where-Object { Test-Path -LiteralPath (Join-Path $GAME_DIR $_) }) }
+            })
+        # Some depots are for one language or a DLC. The files on this PC are the best sign for what is
+        # installed, because GOG's information about the language is not always right. So a file of the game is
+        # never unexpected, whatever the language.
+        $codes = @($depots.Codes | Where-Object { $_ -ne '*' } | Select-Object -Unique)
+        $ofLanguage = @($depots | Where-Object { $_.Codes -notcontains '*' -and @($_.Codes).Count -lt $codes.Count })
+        foreach ($depot in $depots) {
+            $wanted = $depot.Product -in $Info.Products
+            if ($depot -in $ofLanguage) {
+                $wanted = $wanted -and -not ($ofLanguage | Where-Object { $_.There }) -and ($Info.Codes | Where-Object { $depot.Codes -like "$_*" })
+            }
+            if ($wanted -or $depot.There) { $depot.Paths }
+        }
+    }
+
+    # Downloads one of GOG's data files and returns what is in it. The name is the MD5 of the file. It has
+    # JSON, packed with zlib: two bytes, then what .NET calls Deflate.
+    function Read-GogData([string]$Id) {
+        if ($Id -notmatch '^[0-9a-f]{32}\z') { throw "Not a name of a GOG data file: $Id" }
+        $url = "$GOG_DATA_URL$($Id.Substring(0, 2))/$($Id.Substring(2, 2))/$Id"
+        $file = Save-WebFile $url $Id
+        Assert-Hash $file $Id $url 'MD5'
+        $stream = [IO.File]::OpenRead($file)
+        try {
+            $stream.Position = 2
+            $unpacked = New-Object IO.Compression.DeflateStream -ArgumentList $stream, ([IO.Compression.CompressionMode]::Decompress)
+            return (New-Object IO.StreamReader($unpacked, [Text.Encoding]::UTF8)).ReadToEnd() | ConvertFrom-Json
+        }
+        finally { $stream.Dispose() }
+    }
+
+    # Returns the line of the list that says for which installation of the GOG version it was made.
+    function Get-GogHeader($Info) {
+        $build = if ($Info.Build) { $Info.Build } else { 'unknown' }
+        return "# GOG: build $build, products $($Info.Products -join ' '), languages $($Info.Codes -join ' ')"
+    }
+
+    # ---- Backup and the System folder ----
 
     # Moves or copies a game file to the backup folder, keeping its relative path.
     function Backup-GameFile([string]$RelativePath, [string]$Group, [switch]$Move) {
-        $source = Join-Path $GameDir $RelativePath
-        $target = Join-Path (Join-Path $BackupDir $Group) $RelativePath
+        $source = Join-Path $GAME_DIR $RelativePath
+        $target = Join-Path (Join-Path $BACKUP_DIR $Group) $RelativePath
         [void][IO.Directory]::CreateDirectory((Split-Path $target -Parent))
         if ($Move) { Move-Item -LiteralPath $source -Destination $target -Force }
         else { Copy-Item -LiteralPath $source -Destination $target -Force }
     }
 
-    # Removes the folder and its parents, up to the game directory, for as long as they are empty.
+    # Removes the folder and its parents, up to the game directory, for as long as they are empty. The player may
+    # have deleted some of them already.
     function Remove-EmptyDir([string]$Dir) {
-        while ($Dir.Length -gt $GameDir.Length -and -not (Get-ChildItem -LiteralPath $Dir -Force | Select-Object -First 1)) {
-            try { [IO.Directory]::Delete($Dir) } catch { return }    # a leftover empty folder is harmless
+        while ($Dir.Length -gt $GAME_DIR.Length) {
+            if (Test-Path -LiteralPath $Dir) {
+                if (Get-ChildItem -LiteralPath $Dir -Force | Select-Object -First 1) { return }
+                try { [IO.Directory]::Delete($Dir) } catch { return }    # a leftover empty folder is harmless
+            }
             $Dir = [IO.Path]::GetDirectoryName($Dir)
         }
     }
 
     function Test-SystemZip([string]$Dir) { return $Dir -and (Test-Path -LiteralPath (Join-Path $Dir 'system.zip') -PathType Leaf) }
 
-    # Returns the files from System that are not the ones from Steam. Text files are left out, because the
-    # game and the player change their settings in them.
-    function Get-ReplacedSystemFile([string[]]$Paths) {
-        return (Compare-SteamFile $Paths).Changed | Where-Object { $_ -notmatch '\.(ini|d|txt)$' }
-    }
-
     # If there is no system.zip, offers to make one. Only the game's own files go in, and only if they are
     # the originals, so that a restore never brings a replaced file back.
     function Save-SystemDir {
-        if ((Test-SystemZip $GameDir) -or $Asked[$GameDir]) { return }
-        $files = @(Read-ListFile $ListFile | Where-Object { $_ -like 'System\*' })
-        $known = (Compare-SteamFile $files).Known
+        if ((Test-SystemZip $GAME_DIR) -or $ASKED[$GAME_DIR]) { return }
+        $files = @(Read-ListFile $LIST_FILE | Where-Object { $_ -like 'System\*' })
+        $steam = Compare-SteamFile $files
         # Without Steam's data nothing can be compared, and missing files have been reported already
-        if (-not $files -or ($files | Where-Object { $_ -notin $known -or -not (Test-Path -LiteralPath (Join-Path $GameDir $_)) })) { return }
-        $replaced = @(Get-ReplacedSystemFile $files)
-        if ($replaced) {
-            Write-LogWarning (T 'These files are not the ones from Steam: {0}. To get the originals, run ''Verify integrity of game files'' in Steam. After that, the check offers to save the System folder.' ($replaced -join ', '))
+        if (-not $files -or ($files | Where-Object { $_ -notin $steam.Known -or -not (Test-Path -LiteralPath (Join-Path $GAME_DIR $_)) })) { return }
+        if ($steam.Replaced) {
+            Write-LogWarning (Get-Text 'These files are not the ones from Steam: {0}. To get the originals, run ''Verify integrity of game files'' in Steam. After that, the check offers to save the System folder.' ($steam.Replaced -join ', '))
             return
         }
 
-        $Asked[$GameDir] = $true
+        $ASKED[$GAME_DIR] = $true
         Write-Log ''
-        $extras = @(Get-Extra | Where-Object { $_.Files.Path -like 'System\*' } | ForEach-Object { $_.Name })
-        Write-Log (T 'There is no system.zip in the game folder. With one, this script can put the game''s own files in System back if a mod replaces them.')
-        Write-Log (T '  Goes into the zip: the {0} files that belong to the game. The programs are the originals from Steam. Text files such as Gothic.ini are saved with your current settings.' $files.Count)
-        if ($extras) { Write-Log (T '  Stays out: everything else in System, such as mods and what this script installed there ({0}). A restore does not change or remove it.' ($extras -join ', ')) }
-        else { Write-Log (T '  Stays out: everything else in System, such as mods. A restore does not change or remove it.') }
-        Write-Log (T 'The script can''t tell whether the game works. Say yes only if you have played with these settings and they are worth keeping.')
-        # No is the default, because only the player knows the answer
-        if (-not (Read-YesNo (T 'Does the game work, and do you want to save these files to system.zip?'))) {
-            Write-Log (T 'Nothing was saved. The check offers it again the next time you start the script.')
+        Write-Log (Get-Text 'There is no system.zip yet. It is a backup of the game''s clean System files, to restore them if a mod replaces them.')
+        Write-Log (Get-Text 'The programs are the original ones from Steam. Settings such as Gothic.ini are saved as they are now. Mods, plugins and the renderer are left out.')
+        # Enter means yes: the programs were compared above, and the zip changes nothing in the game. Whether
+        # the game works does not matter here, and a new player can't know it.
+        if (-not (Read-YesNo (Get-Text 'Create system.zip now? Answer no if you think that files in System were changed.') -DefaultYes)) {
+            Write-Log (Get-Text 'Nothing was saved. The check offers it again the next time you start the script.')
             return
         }
-        $path = Join-Path $GameDir 'system.zip'
+        $path = Join-Path $GAME_DIR 'system.zip'
         try {
             Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
             $zip = [IO.Compression.ZipFile]::Open("$path.new", 'Create')
-            try { foreach ($file in $files) { [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, (Join-Path $GameDir $file), $file.Replace('\', '/')) } }
+            try { foreach ($file in $files) { [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, (Join-Path $GAME_DIR $file), $file.Replace('\', '/')) } }
             finally { $zip.Dispose() }
             Move-Item -LiteralPath "$path.new" -Destination $path
-            Write-Log (T 'Saved {0} files to {1}' $files.Count $path) -ForegroundColor Green
+            Write-Log (Get-Text 'Saved {0} files to {1}' $files.Count $path) -ForegroundColor Green
         }
-        catch { Write-LogWarning (T 'system.zip was not made: {0}' $_.Exception.Message) }
+        catch { Write-LogWarning (Get-Text 'system.zip was not made: {0}' $_.Exception.Message) }
         finally { if (Test-Path -LiteralPath "$path.new") { Remove-Item -LiteralPath "$path.new" -Force } }
     }
 
     function Restore-SystemDir {
-        $zipPath = Join-Path $GameDir 'system.zip'
-        if (-not (Test-Path -LiteralPath $zipPath -PathType Leaf)) { throw (T '{0} does not exist.' $zipPath) }
+        $zipPath = Join-Path $GAME_DIR 'system.zip'
+        if (-not (Test-Path -LiteralPath $zipPath -PathType Leaf)) { throw (Get-Text '{0} does not exist.' $zipPath) }
         Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
 
         $staging = Join-Path ([IO.Path]::GetTempPath()) ('archolos-system-' + [guid]::NewGuid().ToString('N'))
         $zip = [IO.Compression.ZipFile]::OpenRead($zipPath)
         try {
             $files = @()
-            $systemRoot = Join-Path $GameDir 'System\'
+            $systemRoot = Join-Path $GAME_DIR 'System\'
             foreach ($entry in $zip.Entries) {
                 $name = $entry.FullName.Replace('/', '\')
                 if ($name -notlike 'system\*' -or $name.EndsWith('\')) { continue }
-                $full = [IO.Path]::GetFullPath((Join-Path $GameDir $name))
+                $full = [IO.Path]::GetFullPath((Join-Path $GAME_DIR $name))
                 if (-not $full.StartsWith($systemRoot, [StringComparison]::OrdinalIgnoreCase)) {
                     throw "system.zip has an entry that points outside the System folder: $name"
                 }
-                $files += [PSCustomObject]@{ Entry = $entry; Path = $full.Substring($GameDir.Length + 1) }
+                $files += [PSCustomObject]@{ Entry = $entry; Path = $full.Substring($GAME_DIR.Length + 1) }
             }
-            if ($files.Count -eq 0) { throw (T 'system.zip has no files in a top-level System folder.') }
+            if ($files.Count -eq 0) { throw (Get-Text 'system.zip has no files in a top-level System folder.') }
             if (-not $PSCmdlet.ShouldProcess($systemRoot, "Unpack $($files.Count) files from system.zip")) { return }
 
             # Unpack everything first, so a damaged zip can't leave System half restored.
@@ -1766,15 +2398,15 @@ Examples:
                 [IO.Compression.ZipFileExtensions]::ExtractToFile($file.Entry, $staged, $true)
             }
             foreach ($file in $files) {
-                $target = Join-Path $GameDir $file.Path
+                $target = Join-Path $GAME_DIR $file.Path
                 if (Test-Path -LiteralPath $target) { Backup-GameFile $file.Path 'overwritten' }
                 [void][IO.Directory]::CreateDirectory((Split-Path $target -Parent))
                 Copy-Item -LiteralPath (Join-Path $staging $file.Path) -Destination $target -Force
                 Add-LogLine "RESTORED   $($file.Path)"
             }
-            Write-Log (T 'Restored {0} files from system.zip' $files.Count) -ForegroundColor Green
-            $replaced = @(Get-ReplacedSystemFile $files.Path)
-            if ($replaced) { Write-LogWarning (T 'These files from system.zip are not the ones from Steam: {0}. The zip may be from another version of the game. If so, delete it, run ''Verify integrity of game files'' in Steam and check again. The check then offers to make a new one.' ($replaced -join ', ')) }
+            Write-Log (Get-Text 'Restored {0} files from system.zip' $files.Count) -ForegroundColor Green
+            $replaced = (Compare-SteamFile $files.Path).Replaced
+            if ($replaced) { Write-LogWarning (Get-Text 'These files from system.zip are not the ones from Steam: {0}. The zip may be from another version of the game. If so, delete it, run ''Verify integrity of game files'' in Steam and check again. The check then offers to make a new one.' ($replaced -join ', ')) }
         }
         finally {
             $zip.Dispose()
@@ -1782,62 +2414,29 @@ Examples:
         }
     }
 
-    function New-PatternList([string[]]$Patterns) {
-        foreach ($p in $Patterns) { New-Object System.Management.Automation.WildcardPattern($p.Replace('/', '\'), 'IgnoreCase') }
-    }
+    # ---- Check and cleanup ----
 
-    function Test-Pattern([string]$Path, $Patterns) {
-        foreach ($p in $Patterns) { if ($p.IsMatch($Path)) { return $true } }
-        return $false
-    }
-
-    # Logs every path. On screen, a folder with many of them becomes one line.
-    # Returns whether any lines were left out on screen.
-    function Show-Finding([string]$Kind, [string[]]$Paths, [ConsoleColor]$Color) {
-        foreach ($path in $Paths) { Add-LogLine ('{0,-11}{1}' -f $Kind, $path) }
-        $label = if ($Kind -eq 'MISSING') { T 'MISSING' } else { T 'UNEXPECTED' }
-        $label = $label.PadRight([Math]::Max(11, $label.Length + 1))
-        $shortened = $false
-        # Up to two folder levels: "System\GD3D11\", "System\" or "" for the game directory itself
-        $groups = $Paths | Group-Object {
-            $parts = $_.Split('\')
-            -join ($parts | Select-Object -First ([Math]::Min(2, $parts.Count - 1)) | ForEach-Object { "$_\" })
-        }
-        foreach ($group in $groups) {
-            $isSubfolder = $group.Name.Split('\').Count -gt 2
-            $limit = if ($isSubfolder) { 10 } else { 25 }
-            # Without a log, the screen is the only place that has the full list
-            if ($group.Count -le $limit -or $LogState.Failed) {
-                foreach ($path in $group.Group) { Write-Host "$label$path" -ForegroundColor $Color }
-                continue
-            }
-            $shortened = $true
-            $name = if ($group.Name) { $group.Name } else { T 'the game folder' }
-            $text = if ($isSubfolder) { T '{0} ({1} files)' $name $group.Count } else { T '{0} ({1} files, not counting subfolders)' $name $group.Count }
-            Write-Host "$label$text" -ForegroundColor $Color
-        }
-        return $shortened
-    }
-
-    function Test-GameFile {
+    # Compares the names of the files in the game folder with the list, and reports the differences. With Move,
+    # it also moves the unexpected files out. Returns whether nothing is missing or unexpected at the end.
+    function Test-GameFile([switch]$Move) {
         $expected = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
-        foreach ($path in (Read-ListFile $ListFile)) { [void]$expected.Add($path) }
-        if ($expected.Count -eq 0) { throw "$ListFile contains no paths." }
+        foreach ($path in (Read-ListFile $LIST_FILE)) { [void]$expected.Add($path) }
+        if ($expected.Count -eq 0) { throw "$LIST_FILE contains no paths." }
 
-        $ignoredPatterns = @(New-PatternList ($IgnoredWarnings + $Ignore))
-        $generatedPatterns = @(New-PatternList $GeneratedFiles)
+        $ignoredPatterns = @(New-PatternList ($IGNORED_WARNINGS + $IGNORE + $(if (Test-GogGame $GAME_DIR) { $GOG_FILES })))
+        $generatedPatterns = @(New-PatternList $GENERATED_FILES)
 
         # An unreadable folder stops the check, so it can't be mistaken for a clean result.
         $actual = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
-        foreach ($file in (Get-ChildItem -LiteralPath $GameDir -Recurse -File -Force)) {
-            [void]$actual.Add($file.FullName.Substring($GameDir.Length + 1))
+        foreach ($file in (Get-ChildItem -LiteralPath $GAME_DIR -Recurse -File -Force)) {
+            [void]$actual.Add($file.FullName.Substring($GAME_DIR.Length + 1))
         }
 
         $extras = @(Get-Extra)
         $extraFiles = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
         foreach ($file in $extras.Files) { if ($file) { [void]$extraFiles.Add($file.Path) } }
         # The renderer keeps its settings here, and may add files while the game runs
-        if ($RendererName -in $extras.Name) { $ignoredPatterns += New-PatternList 'System\GD3D11\*' }
+        if (Get-InstalledRenderer) { $ignoredPatterns += New-PatternList 'System\GD3D11\*' }
 
         $ignored = 0
         $missing = @()
@@ -1856,85 +2455,123 @@ Examples:
         }
 
         # The steps have shown all of this just before their cleanup
-        if (-not ($Steps -and $Cleanup)) {
+        if (-not ($STEPS -and $Move)) {
             $shortened = $false
             if ($missing) { $shortened = Show-Finding 'MISSING' $missing Red }
             if ($unexpected) { $shortened = (Show-Finding 'UNEXPECTED' $unexpected Yellow) -or $shortened }
-            if ($shortened) { Write-Host (T 'Full list: {0}' $LogFile) }
+            if ($shortened) { Write-Host (Get-Text 'Full list: {0}' $LOG_FILE) }
 
             Write-Log ''
-            Write-Log (T 'Game directory: {0}' $GameDir)
-            Write-Log (T 'Expected: {0}  Missing: {1}  Unexpected: {2}  Ignored: {3}  Created by the game: {4}' $expected.Count $missing.Count $unexpected.Count $ignored $generated.Count)
+            Write-Log (Get-Text 'Game directory: {0}' $GAME_DIR)
+            Write-Log (Get-Text 'Expected: {0}  Missing: {1}  Unexpected: {2}  Ignored: {3}  Created by the game: {4}' $expected.Count $missing.Count $unexpected.Count $ignored $generated.Count)
         }
-        if ($extras) { Write-Log (T 'Installed extras: {0}' ($extras.Name -join ', ')) }
+        if ($extras) { Write-Log (Get-Text 'Installed extras: {0}' ($extras.Name -join ', ')) }
         foreach ($extra in $extras) {
             $gone = @($extra.Files | Where-Object { -not $actual.Contains($_.Path) }).Count
-            if ($gone) { Write-LogWarning (T '{0} is incomplete: {1} of its {2} files are missing. Install or uninstall it again.' $extra.Name $gone (@($extra.Files).Count)) }
+            if ($gone) { Write-LogWarning (Get-Text '{0} is incomplete: {1} of its {2} files are missing. Install or uninstall it again.' $extra.Name $gone (@($extra.Files).Count)) }
         }
 
         $remaining = $unexpected.Count
-        $FileCount.Unexpected = $remaining
+        $isNewestOnly = [bool](Get-NewestListVersion)
+        # The menu and the steps offer to move files if there are any
+        $FILE_COUNT.Unexpected = if ($isNewestOnly) { 0 } else { $remaining }
+        $FILE_COUNT.Created = $generated.Count
         $toMove = $unexpected + $generated
-        if ($Cleanup -and $toMove.Count -gt 0) {
-            # Gothic II shares many of these file names, so the limit has to be high
+        $keepText = Get-Text 'No files are moved with this list, because some of them could belong to your version of the game. Update or repair the game, then check again.'
+        if ($Move -and $toMove.Count -gt 0) {
+            if ($isNewestOnly) { throw $keepText }
             $present = @($expected | Where-Object { $actual.Contains($_) }).Count
-            if ($present -lt $expected.Count * 0.75) {
-                throw (T 'Too many expected files are missing, so this may not be Archolos. Check the game directory, or verify the game files in Steam first. Cleanup was skipped.')
+            if ($present -lt $expected.Count * $CLEANUP_MIN_SHARE) {
+                throw (Get-Text 'Too many expected files are missing, so this may not be Archolos. Check the game directory, or let Steam or GOG Galaxy repair the game first. Cleanup was skipped.')
             }
             # One question for all files: a line per file would be unreadable with -WhatIf
-            if ($PSCmdlet.ShouldProcess($GameDir, "Move $($toMove.Count) files to $BackupDir")) {
+            if ($PSCmdlet.ShouldProcess($GAME_DIR, "Move $($toMove.Count) files (unexpected: $($unexpected.Count), created by the game: $($generated.Count)) to $BACKUP_DIR")) {
                 foreach ($path in $toMove) {
                     Backup-GameFile $path 'unexpected' -Move
                     Add-LogLine "MOVED      $path"
-                    Remove-EmptyDir ([IO.Path]::GetDirectoryName((Join-Path $GameDir $path)))
+                    Remove-EmptyDir ([IO.Path]::GetDirectoryName((Join-Path $GAME_DIR $path)))
                 }
                 $remaining = 0
-                Write-Log (T 'Moved {0} files out of the game directory' $toMove.Count) -ForegroundColor Green
+                $FILE_COUNT.Unexpected = 0
+                Write-Log (Get-Text 'Moved {0} files out of the game directory (unexpected: {1}, created by the game: {2})' $toMove.Count $unexpected.Count $generated.Count) -ForegroundColor Green
             }
         }
 
-        if ($missing) { Write-Log (T 'To get missing files back, run ''Verify integrity of game files'' in Steam.') }
+        if ($missing) { Write-Log (Get-Text 'To get missing files back: {0}' (Get-VerifyText)) }
         # The steps say themselves what comes next
-        $blocked = @($missing | Where-Object { $_ -in $ExcludedFiles })
-        if ($blocked -and -not $Steps) {
-            Write-Hint (T 'Windows Defender may have removed {0}. To stop that (step 3),' ($blocked -join ', ')) 'Steps'
+        $blocked = @($missing | Where-Object { $_ -in $EXCLUDED_FILES })
+        if ($blocked -and -not $STEPS) {
+            Write-Hint (Get-Text 'Windows Defender may have removed {0}. To stop that (step 3),' ($blocked -join ', ')) 'Steps'
         }
-        if ($remaining -gt 0 -and -not $Cleanup -and -not $Steps) {
-            Write-Hint (T 'To move unexpected files out, close the game and') 'Cleanup'
-            if (-not $Menu) { Write-Log (T 'To preview it, add -WhatIf to that command.') }
+        if ($remaining -gt 0 -and -not $Move -and -not $STEPS) {
+            Write-Log (Get-Text 'If the game works, you can leave unexpected files where they are. They do not belong to the game, for example mods or leftovers.')
+            if (-not $isNewestOnly) {
+                Write-Hint (Get-Text 'To move unexpected files out, close the game and') 'Cleanup'
+                if (-not $MENU) { Write-Log (Get-Text 'To preview it, add -WhatIf to that command.') }
+            }
         }
+        if ($remaining -gt 0 -and $isNewestOnly) { Write-Log $keepText }
         if ($missing.Count + $remaining -gt 0) { return $false }
-        Write-Log (T 'OK: no missing or unexpected files.') -ForegroundColor Green
-        if (-not $options) { Write-Hint (T 'If the game still has problems, go through the recommended setup from its authors. To start it,') 'Steps' }
+        Write-Log (Get-Text 'OK: no missing or unexpected files.') -ForegroundColor Green
+        if (-not $OPTIONS) { Write-Hint (Get-Text 'If the game still has problems, go through the recommended setup from its authors. To start it,') 'Steps' }
         return $true
     }
 
-    # Starts the script again with these options, and with the folders and exceptions of this run.
-    function Start-Choice([hashtable]$Choice) {
-        foreach ($name in $Given.Keys) { Set-Variable $name $Given[$name] }
-        foreach ($name in $Choice.Keys) { Set-Variable $name $Choice[$name] }
-        & $Body -FromMenu
+    # Logs every path. On screen, a folder with many of them becomes one line.
+    # Returns whether any lines were left out on screen.
+    function Show-Finding([string]$Kind, [string[]]$Paths, [ConsoleColor]$Color) {
+        foreach ($path in $Paths) { Add-LogLine ('{0,-11}{1}' -f $Kind, $path) }
+        $label = if ($Kind -eq 'MISSING') { Get-Text 'MISSING' } else { Get-Text 'UNEXPECTED' }
+        $label = $label.PadRight([Math]::Max(11, $label.Length + 1))
+        $shortened = $false
+        # Up to two folder levels: "System\GD3D11\", "System\" or "" for the game directory itself
+        $groups = $Paths | Group-Object {
+            $parts = $_.Split('\')
+            -join ($parts | Select-Object -First ([Math]::Min(2, $parts.Count - 1)) | ForEach-Object { "$_\" })
+        }
+        foreach ($group in $groups) {
+            $isSubfolder = $group.Name.Split('\').Count -gt 2
+            $limit = if ($isSubfolder) { $MAX_LINES_SUBFOLDER } else { $MAX_LINES_FOLDER }
+            # Without a log, the screen is the only place that has the full list
+            if ($group.Count -le $limit -or $LOG_STATE.Failed) {
+                foreach ($path in $group.Group) { Write-Host "$label$path" -ForegroundColor $Color }
+                continue
+            }
+            $shortened = $true
+            $name = if ($group.Name) { $group.Name } else { Get-Text 'the game folder' }
+            $text = if ($isSubfolder) { Get-Text '{0} ({1} files)' $name $group.Count } else { Get-Text '{0} ({1} files, not counting subfolders)' $name $group.Count }
+            Write-Host "$label$text" -ForegroundColor $Color
+        }
+        return $shortened
     }
 
-    # Shows a list of menu items. Returns the picked one, or nothing for Enter.
-    function Select-MenuItem($Items, [string[]]$Names, [string]$Title, [string]$Question) {
-        Write-Host "`n$Title"
-        for ($i = 0; $i -lt $Names.Count; $i++) {
-            Write-Host ('{0,3}. {1}' -f ($i + 1), (T $Items[$Names[$i]]))
-        }
-        $number = Read-Choice $Question $Names.Count
-        if ($number) { return $Names[$number - 1] }
+    function New-PatternList([string[]]$Patterns) {
+        foreach ($p in $Patterns) { New-Object System.Management.Automation.WildcardPattern($p.Replace('/', '\'), 'IgnoreCase') }
     }
+
+    function Test-Pattern([string]$Path, $Patterns) {
+        foreach ($p in $Patterns) { if ($p.IsMatch($Path)) { return $true } }
+        return $false
+    }
+
+    # Says what a cleanup would move, as the last check has found it. The question comes right after this.
+    function Show-MoveInfo([string]$Indent) {
+        Write-Log "$Indent$(Get-Text 'Unexpected files: {0}. This includes mods that you added yourself.' $FILE_COUNT.Unexpected)"
+        if ($FILE_COUNT.Created) { Write-Log "$Indent$(Get-Text 'Created by the game: {0}, for example plugins that it unpacked to Data\$Templates$. They may be out of date, and the game creates them again.' $FILE_COUNT.Created)" }
+    }
+
+    # ---- Menu ----
 
     # Shows the menu until the user closes it. Returns the exit code of the last run.
     function Start-Menu([int]$LastResult) {
+        $folder = $GAME_DIR    # for all choices, until the player picks another one here
         :menu while ($true) {
-            $item = Select-MenuItem $MenuItems @($MenuItems.Keys) (T 'What do you want to do?') (T 'Number, or Enter to close')
+            $names = @($MENU_ITEMS.Keys | Where-Object { $_ -ne 'Cleanup' -or $FILE_COUNT.Unexpected })
+            $item = Select-MenuItem $MENU_ITEMS $names (Get-Text 'What do you want to do?') (Get-Text 'Number, or Enter to close')
             if (-not $item) { return $LastResult }
             if ($item -eq 'More') {
-                $dir = if ($Given.GameDir) { $Given.GameDir } else { $GameDir }
-                $names = @($MoreItems.Keys | Where-Object { $_ -ne 'RestoreSystem' -or (Test-SystemZip $dir) })
-                $item = Select-MenuItem $MoreItems $names (T 'More options:') (T 'Number, or Enter to go back')
+                $names = @($MORE_ITEMS.Keys | Where-Object { $_ -ne 'RestoreSystem' -or (Test-SystemZip $folder) })
+                $item = Select-MenuItem $MORE_ITEMS $names (Get-Text 'More options:') (Get-Text 'Number, or Enter to go back')
                 if (-not $item) { continue menu }
                 if ($item -eq 'ScriptLanguage') { Select-ScriptLanguage; continue menu }
             }
@@ -1943,32 +2580,132 @@ Examples:
             switch ($item) {
                 'Check' { $choice = @{} }
                 'Cleanup' {
-                    if (-not (Read-YesNo (T 'This moves all unexpected files to a backup folder next to the game, also mods you added yourself. Go on?'))) { continue menu }
+                    Show-MoveInfo
+                    if (-not (Read-YesNo (Get-Text 'Move all of these to a backup folder next to the game?'))) { continue menu }
                 }
                 'Uninstall' { $choice.Uninstall = '?' }
                 'RestoreSystem' {
-                    if (-not (Read-YesNo (T 'This replaces files in System with the ones in system.zip. The replaced files go to a backup folder. Go on?'))) { continue menu }
+                    if (-not (Read-YesNo (Get-Text 'This replaces files in System with the ones in system.zip. The replaced files go to a backup folder. Go on?'))) { continue menu }
                 }
                 'GameDir' {
-                    $path = "$(Read-Answer (T 'Full path of the game folder'))".Trim(' "''')
+                    $path = "$(Read-Answer (Get-Text 'Full path of the game folder'))".Trim(' "''')
                     if (-not $path) { continue menu }
-                    $Given.GameDir = $path
+                    $folder = $path
+                    $FILE_COUNT.Unexpected = 0
                     $choice = @{}
                 }
             }
             Write-Host ''
-            $LastResult = Start-Choice $choice
+            # Starts the whole script again, with the options of this run and the choice. The braces are a scope of
+            # their own, so the choice is forgotten afterwards.
+            $LastResult = & {
+                Set-Variable GameDir $folder
+                foreach ($name in $choice.Keys) { Set-Variable $name $choice[$name] }
+                & $BODY -FROM_MENU
+            }
         }
     }
 
-    # ---- Start ----
+    # Shows a list of menu items. Returns the picked one, or nothing for Enter.
+    function Select-MenuItem($Items, [string[]]$Names, [string]$Title, [string]$Question) {
+        Write-Host "`n$Title"
+        for ($i = 0; $i -lt $Names.Count; $i++) {
+            Write-Host ('{0,3}. {1}' -f ($i + 1), (Get-Text $Items[$Names[$i]]))
+        }
+        $number = Read-Choice $Question $Names.Count
+        if ($number) { return $Names[$number - 1] }
+    }
 
-    if ($Help -or ($Unknown -match '^(--?|/)?(help|h|\?)$')) { Write-Host $HelpText; return 0 }
-    # The words after these options. They are optional, which PowerShell has no option type for.
-    $words = ''
-    if ($Language -or $RecommendedExtras -or $Plugins -or $Renderer -or $RendererPlugins) { $words = $Unknown -join ' '; $Unknown = $null }
-    if ($Unknown) {
-        Write-Host "ERROR: Unknown option: $($Unknown -join ' '). Run with -Help to see the options." -ForegroundColor Red
+    # ==== Start ====
+
+    # Does what the options ask for. Returns the exit code: 0 = clean, 1 = findings are left, 2 = not checked.
+    function Invoke-Run {
+        # These do one thing and end
+        if ($STEPS) { Show-Step; return 0 }
+        if ($LANGUAGE) { Show-LanguageAdvice $OPTION_WORDS; return 0 }
+        if ($UNPACK_TO) { Expand-Renderer (Resolve-Renderer $OPTION_WORDS); return 0 }
+        # The second one warns if the list is not for the installed version
+        if ($UPDATE_LIST) { Update-FileList; Confirm-FileList; return 0 }
+        if ($PLUGIN_CONFIG) {
+            # The game writes Gothic.ini when it closes, and would undo this
+            if (-not $WhatIfPreference) { Assert-GameClosed }
+            Install-PluginConfig $OPTION_WORDS
+            return 0
+        }
+
+        # What to install. The player picks it before anything else happens
+        $picked = @(if ($PLUGINS) { Select-Plugin $OPTION_WORDS })
+        $pickedRenderer = if ($RENDERER) { Select-Renderer $OPTION_WORDS }
+        $withSettings = $false
+        if ($RECOMMENDED_EXTRAS) {
+            $choice = Select-RecommendedExtra $OPTION_WORDS
+            $picked = $choice.Plugins
+            $pickedRenderer = if ($choice.Renderer) { Confirm-Renderer $RENDERERS[0] }
+            $withSettings = $choice.Settings
+        }
+        $install = $PLUGINS -or $RENDERER -or $RECOMMENDED_EXTRAS
+        if ($install -and -not $picked -and -not $pickedRenderer -and -not $withSettings) { Write-Log (Get-Text 'Nothing was installed.'); return 0 }
+
+        $changes = $install -or $CLEANUP -or $RESTORE_SYSTEM -or $UNINSTALL
+        if ($changes -and -not $WhatIfPreference) { Assert-GameClosed }
+        if ($WhatIfPreference -and -not $changes) {
+            Write-LogWarning '-WhatIf does nothing on its own. Use it together with an option that changes files, such as -Cleanup.'
+        }
+        $state = Get-LanguageState
+        if ($state -and -not $state.HasFiles) {
+            Write-LogWarning (Get-Text 'Steam is set to {0}, but the {1} has no files for it.' $state.Name $state.Branch)
+            Write-Hint (Get-Text 'For the ways to fix this,') 'Language'
+        }
+        Show-RuntimeWarning 'game' (Get-SystemDll)
+
+        # Only the check and the cleanup need the list. Without it, nothing is moved out of the game folder.
+        $hasList = $true
+        try { Confirm-FileList }
+        catch {
+            if ($CLEANUP -or (-not $changes -and -not $ASKED["GOG $GAME_DIR"])) { throw }
+            $hasList = $false
+            Write-LogWarning (Get-Text 'The game files are not checked. {0}' $_.Exception.Message)
+        }
+
+        if ($UNINSTALL) { Uninstall-Extra $UNINSTALL }
+        if ($RESTORE_SYSTEM) { Restore-SystemDir }
+        $failed = $null
+        $before = @(Get-Extra | ForEach-Object { $_.Name })
+        # The renderer does not need the plugins, so it is installed even if one of them failed
+        if ($picked) { try { Install-Plugin $picked } catch { if (-not $pickedRenderer) { throw }; $failed = $_ } }
+        if ($pickedRenderer) { Install-Renderer $pickedRenderer $OPTION_WORDS -HasList:($hasList -and -not (Get-NewestListVersion)) }
+
+        # The settings are for what was installed, also if one of the plugins failed. All of it works without them.
+        $newSettings = $false
+        try {
+            if ($withSettings) { $newSettings = Install-BaseConfig -WithRenderer:([bool]$pickedRenderer) }
+            # For an update of the same renderer, there was the question already
+            elseif ($pickedRenderer -and -not $WhatIfPreference -and (Get-InstalledRenderer).Name -eq $pickedRenderer.Name -and
+                ($RECOMMENDED_EXTRAS -or $pickedRenderer.Name -notin $before)) { [void](Install-BaseConfig -RendererOnly) }
+        }
+        catch {
+            if (-not $picked -and -not $pickedRenderer) { throw }
+            Write-LogWarning (Get-Text 'HRY''s base settings were not put in. {0}' $_.Exception.Message)
+        }
+        # The base settings have none for plugins. And for an update of single plugins, there was the question already
+        $withConfig = @(Get-ConfigurablePlugin | Where-Object { $newSettings -or ($_ -in $picked.Name -and ($RECOMMENDED_EXTRAS -or $_ -notin $before)) })
+        if ($withConfig -and -not $WhatIfPreference) {
+            try { Install-PluginConfig ($withConfig -join ',') -Offer -NewFile:$newSettings }
+            catch { Write-LogWarning (Get-Text 'HRY''s settings for the plugins were not added. {0}' $_.Exception.Message) }
+        }
+        if ($failed) { throw $failed }
+
+        if (-not $hasList) { return $(if ($changes) { 0 } else { 2 }) }
+        $clean = Test-GameFile -Move:$CLEANUP
+        if ($MENU -and -not $OPTIONS) { Save-SystemDir }
+        return $(if ($clean) { 0 } else { 1 })
+    }
+
+    if ($HELP -or ($UNKNOWN -match '^(--?|/)?(help|h|\?)$')) { Write-Host $HELP_TEXT; return 0 }
+    # These options can have words after them. PowerShell has no option type for that, so they are in $UNKNOWN.
+    if ($LANGUAGE -or $RECOMMENDED_EXTRAS -or $PLUGINS -or $PLUGIN_CONFIG -or $RENDERER -or $RENDERER_PLUGINS) { $OPTION_WORDS = $UNKNOWN -join ' '; $UNKNOWN = $null }
+    if ($UNKNOWN) {
+        Write-Host "ERROR: Unknown option: $($UNKNOWN -join ' '). Run with -Help to see the options." -ForegroundColor Red
         return 2
     }
     # Web requests work differently in PowerShell 7
@@ -1977,98 +2714,55 @@ Examples:
         return 2
     }
 
-    # Paths as the user gave them, for repeating them in hints
-    $Given = @{ GameDir = $GameDir; SteamDir = $SteamDir; ListFile = $ListFile; LogFile = $LogFile; ScriptLanguage = $ScriptLanguage }
     # "powershell -File" passes a comma-separated list as one text
-    function Split-List([string[]]$List) { $List | ForEach-Object { "$_".Split(',') } | ForEach-Object { $_.Trim() } | Where-Object { $_ } }
-    $Ignore = @(Split-List $Ignore)
-    $Uninstall = @(Split-List $Uninstall)
-    $BackupDir = $null
-    $DownloadDir = Join-Path ([IO.Path]::GetTempPath()) ('archolos-download-' + [guid]::NewGuid().ToString('N'))
+    $IGNORE = @($IGNORE | ForEach-Object { "$_".Split(',') } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+    $UNINSTALL = @($UNINSTALL | ForEach-Object { "$_".Split(',') } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
     try {
-        if (-not $PSScriptRoot) { [void][IO.Directory]::CreateDirectory($DataDir) }
-        if (-not $ListFile) { $ListFile = Join-Path $DataDir 'archolos-files.txt' }
-        if (-not $LogFile) { $LogFile = Join-Path $DataDir 'ArcholosTroubleshooting.log' }
-        $ListFile = $PSCmdlet.GetUnresolvedProviderPathFromPSPath($ListFile)
-        $LogFile = $PSCmdlet.GetUnresolvedProviderPathFromPSPath($LogFile)
+        if (-not $PSScriptRoot) { [void][IO.Directory]::CreateDirectory($DATA_DIR) }
+        if (-not $LIST_FILE) { $LIST_FILE = Join-Path $DATA_DIR $DEFAULT_LIST_FILE }
+        if (-not $LOG_FILE) { $LOG_FILE = Join-Path $DATA_DIR $DEFAULT_LOG_FILE }
+        $LIST_FILE = $PSCmdlet.GetUnresolvedProviderPathFromPSPath($LIST_FILE)
+        $LOG_FILE = $PSCmdlet.GetUnresolvedProviderPathFromPSPath($LOG_FILE)
+        if ($UNPACK_TO) { $UNPACK_TO = $PSCmdlet.GetUnresolvedProviderPathFromPSPath($UNPACK_TO) }
 
-        $options = @('UpdateList', 'Cleanup', 'RestoreSystem', 'Steps', 'RecommendedExtras', 'Language', 'Plugins', 'Renderer', 'RendererPlugins', 'UnpackTo', 'Uninstall', 'WhatIfPreference' |
+        $OPTIONS = @('UpdateList', 'Cleanup', 'RestoreSystem', 'Steps', 'RecommendedExtras', 'Language', 'Plugins', 'PluginConfig', 'Renderer', 'RendererPlugins', 'UnpackTo', 'Uninstall', 'WhatIfPreference' |
                 Where-Object { Get-Variable $_ -ValueOnly } | ForEach-Object { '-' + $_.Replace('Preference', '') })
-        if ($RendererPlugins) { $Renderer = $true }    # the same, with one more question
-        Add-LogLine "=== Run started $($options -join ' ')".TrimEnd()
+        if ($RENDERER_PLUGINS) { $RENDERER = $true }    # the same, with one more question
+        Add-LogLine "=== Run started $($OPTIONS -join ' ')".TrimEnd()
         # The menu needs someone at the keyboard
-        $redirected = [Console]::IsInputRedirected -or [Console]::IsOutputRedirected
-        $Menu = $FromMenu -or -not ($options -or $redirected)
-        if (-not $FromMenu) {
-            $guess = if ($ScriptLanguage) { @{ Lang = Resolve-Language $ScriptLanguage $ScriptLanguages } } else { Get-LanguageGuess }
-            Set-ScriptLanguage $guess.Lang
-            if ($Menu -and -not $ScriptLanguage) { Select-ScriptLanguage $guess.Reason; Write-Host '' }
-        }
+        $MENU = $FROM_MENU -or -not ($OPTIONS -or [Console]::IsInputRedirected -or [Console]::IsOutputRedirected)
+        if (-not $FROM_MENU) { Initialize-ScriptLanguage }
 
-        if ($Language -or $Steps) {
-            if ($options.Count -gt 1) { throw "Run $($options[0]) on its own." }
-            # Also useful before the game is installed
-            try { $GameDir = Resolve-GameDir } catch { Write-LogWarning $_.Exception.Message; $GameDir = '' }
-            $BackupDir = Get-BackupDir
-            if ($Steps) { Show-Step } else { Show-LanguageAdvice $words }
-            return 0
-        }
-        if ($Plugins -and $Renderer) { throw 'Run -Plugins and -Renderer one after the other.' }
-        if ($RecommendedExtras -and ($Plugins -or $Renderer)) { throw 'Run -RecommendedExtras without -Plugins and -Renderer.' }
-        if ($UnpackTo) {
-            if (-not $Renderer -or ($options | Where-Object { $_ -notin '-Renderer', '-UnpackTo', '-WhatIf' })) { throw 'Use -UnpackTo together with -Renderer, and without other options.' }
-            $UnpackTo = $PSCmdlet.GetUnresolvedProviderPathFromPSPath($UnpackTo)
-            Expand-Renderer
-            return 0
-        }
-        $GameDir = Resolve-GameDir
-        $BackupDir = Get-BackupDir
+        # Options that do not go together
+        if (($STEPS -or $LANGUAGE) -and $OPTIONS.Count -gt 1) { throw "Run $(if ($STEPS) { '-Steps' } else { '-Language' }) on its own." }
+        if ($UPDATE_LIST -and $OPTIONS.Count -gt 1) { throw 'Run -UpdateList on its own.' }
+        if ($PLUGIN_CONFIG -and ($OPTIONS | Where-Object { $_ -notin '-PluginConfig', '-WhatIf' })) { throw 'Run -PluginConfig on its own.' }
+        if ($PLUGINS -and $RENDERER) { throw 'Run -Plugins and -Renderer one after the other.' }
+        if ($RECOMMENDED_EXTRAS -and ($PLUGINS -or $RENDERER)) { throw 'Run -RecommendedExtras without -Plugins and -Renderer.' }
+        if ($UNPACK_TO -and (-not $RENDERER -or ($OPTIONS | Where-Object { $_ -notin '-Renderer', '-UnpackTo', '-WhatIf' }))) { throw 'Use -UnpackTo together with -Renderer, and without other options.' }
 
-        if ($UpdateList) {
-            if ($options.Count -gt 1) { throw 'Run -UpdateList on its own.' }
-            Update-FileList
-            return 0
+        # The steps and the languages are also useful before the game is installed
+        try { if (-not $UNPACK_TO) { $GAME_DIR = Resolve-GameDir } }
+        catch {
+            if (-not $STEPS -and -not $LANGUAGE) { throw }
+            Write-LogWarning $_.Exception.Message
+            $GAME_DIR = ''
         }
-        $picked = @(if ($Plugins) { Select-Plugin $words })
-        if ($RecommendedExtras) {
-            $choice = Select-RecommendedExtra $words
-            $picked = $choice.Plugins
-            $Renderer = $choice.Renderer
-            $words = 'none'    # the renderer without its optional plugins, and without asking again
-        }
-        if (($Plugins -or $RecommendedExtras) -and -not $picked -and -not $Renderer) { Write-Log (T 'Nothing was installed.'); return 0 }
-        $changes = $Cleanup -or $RestoreSystem -or $Plugins -or $Renderer -or $Uninstall
-        if ($changes -and -not $WhatIfPreference -and (Get-Process -Name 'Gothic2' -ErrorAction SilentlyContinue)) {
-            throw (T 'Gothic2.exe is running. Close the game and try again. Nothing was changed.')
-        }
-        if ($WhatIfPreference -and -not $changes) {
-            Write-LogWarning '-WhatIf does nothing on its own. Use it together with an option that changes files, such as -Cleanup.'
-        }
-        Show-LanguageWarning
-        $system = Join-Path $GameDir 'System'
-        if (Test-Path -LiteralPath $system) { Show-RuntimeWarning 'game' (Get-ChildItem -LiteralPath $system -Filter '*.dll' -File).FullName }
-        Confirm-FileList
-        if ($Uninstall) { Uninstall-Extra $Uninstall }
-        if ($RestoreSystem) { Restore-SystemDir }
-        $failed = $null
-        # The renderer does not need the plugins, so it is installed even if one of them failed
-        if ($picked) { try { Install-Plugin $picked } catch { if (-not $Renderer) { throw }; $failed = $_ } }
-        if ($Renderer) { Install-Renderer $words }
-        if ($failed) { throw $failed }
-        $result = if (Test-GameFile) { 0 } else { 1 }
-        if ($Menu -and -not $options) { Save-SystemDir }
+        $BACKUP_DIR = "${GAME_DIR}_removed\" + (Get-Date -Format 'yyyyMMdd-HHmmss-fff')
+        $EXIT_CODE = Invoke-Run
     }
     catch {
-        Write-Log (T 'ERROR: {0}' $_.Exception.Message) -ForegroundColor Red
-        $result = 2
+        Write-Log (Get-Text 'ERROR: {0}' $_.Exception.Message) -ForegroundColor Red
+        $EXIT_CODE = 2
     }
     finally {
-        try { if (Test-Path -LiteralPath $DownloadDir) { Remove-Item -LiteralPath $DownloadDir -Recurse -Force -WhatIf:$false -Confirm:$false } }
-        catch { Write-LogWarning (T 'Could not delete the temporary folder {0}: {1}' $DownloadDir $_.Exception.Message) }
+        try { if (Test-Path -LiteralPath $DOWNLOAD_DIR) { Remove-Item -LiteralPath $DOWNLOAD_DIR -Recurse -Force -WhatIf:$false -Confirm:$false } }
+        catch { Write-LogWarning (Get-Text 'Could not delete the temporary folder {0}: {1}' $DOWNLOAD_DIR $_.Exception.Message) }
     }
-    if ($BackupDir -and (Test-Path -LiteralPath $BackupDir)) { Write-Log (T 'Backup: {0}' $BackupDir) }
-    if ($Menu -and -not $FromMenu) { $result = Start-Menu $result }
-    return $result
+    # The steps have said this right after the cleanup
+    if ($BACKUP_DIR -and -not $STEPS -and (Test-Path -LiteralPath $BACKUP_DIR)) { Write-Log (Get-Text 'Backup: {0}' $BACKUP_DIR) }
+    if ($MENU -and -not $FROM_MENU) { $EXIT_CODE = Start-Menu $EXIT_CODE }
+    return $EXIT_CODE
 }
 # Only as a file: in a remote run, exit would close the user's window.
 if ($PSCommandPath) { exit $LASTEXITCODE }
