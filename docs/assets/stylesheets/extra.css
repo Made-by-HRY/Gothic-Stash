@@ -49,7 +49,8 @@ article .md-typeset__table table:not([class]) {
     font-size: 1em;
 }
 
-article .md-typeset__table table:not([class]) th {
+/* Settings tables have no headings (macros: settings_table()), so their empty heading row takes no space */
+article .md-typeset__table table:not([class]) th:empty {
     min-width: 0;
     border: 0;
     padding: 0;
@@ -133,7 +134,7 @@ article .config-control {
     }
 }
 
-/* Above a settings table (settings_table(..., select_all=True)), smaller than the download button */
+/* Above a settings table (settings_table(..., select_all=True)), smaller than the download buttons */
 article .md-button.select-all-button {
     display: block;
     margin: 1em auto;
@@ -141,7 +142,16 @@ article .md-button.select-all-button {
     cursor: pointer;
 }
 
-article #download-zip-button {
-    display: table;
-    margin: 1em auto;
+/* Long commands (``` { .powershell .wrap }): all of it is visible without scrolling, and it's still copied as one line */
+.md-typeset .highlight.wrap code {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+/* One button per game edition, side by side, or below each other on narrow screens */
+article .download-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 1em;
 }

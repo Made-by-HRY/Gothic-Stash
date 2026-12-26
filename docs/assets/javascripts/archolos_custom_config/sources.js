@@ -3,7 +3,7 @@
  *
  * `path` is relative to SOURCE_ROOT and is also the path inside the ZIP.
  * `patch: false` copies the file unchanged (no settings are applied).
- * `copies` are additional ZIP paths that receive the same content.
+ * `copies` are additional ZIP paths that receive the same content, only in EDITIONS with `copies: true`.
  *
  * Files are handled as raw bytes: the game INIs are Windows-1250 with CRLF line endings,
  * and only the (ASCII) `Key=value` lines of applied settings are rewritten.
@@ -17,6 +17,17 @@ export const ZIP_NAME_PREFIX = "TheChroniclesOfMyrtana";
 // Fixed tag of the ZIP name. Not the Archolos version: a version in the name would look like the config
 // only works with that one, and confuse people after a patch.
 export const ZIP_NAME_TAG = "MotD";
+
+/**
+ * Editions of the game, each has its own download button (`data-download="<id>"` in the Markdown).
+ * Steam/GOG only needs the files directly in ZENResources/, Add-in/ModDB also the ZEN_VARIANTS subfolders.
+ *   zipTag  part of the ZIP name
+ *   copies  pack the `copies` of SOURCE_FILES
+ */
+export const EDITIONS = {
+    steamGog: { zipTag: "Steam-GOG", copies: false },
+    addIn: { zipTag: "Add-in-ModDB", copies: true },
+};
 
 const SYSTEM = "system/";
 const GD3D11 = `${SYSTEM}GD3D11/`;

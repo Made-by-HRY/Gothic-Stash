@@ -39,7 +39,7 @@ Game options, click the ⊕ next to an option to see what it does.
 
 Some other settings that you might like to change.
 
-{{ settings_table("fpsLimit", "invMaxColumns", "showWeaponTrails", "hideFocus", "hideTakeAnimation") }}
+{{ settings_table("fpsLimit", "fpsLimitDx11", "fpsLimitGame", "invMaxColumns", "showWeaponTrails", "hideFocus", "hideTakeAnimation") }}
 
 
 ## Union Plugins
@@ -65,10 +65,15 @@ Key fields use the game engine's key names, e.g. `KEY_F` or `MOUSE_BUTTONRIGHT`,
 
 ## Download ZIP
 
-After setting all the options to your preferences, click the button below.  
+After setting all the options to your preferences, click the button for your version of the game.  
 Please be patient, the scripts have to process all of your inputs and modify the recommended settings,
 so it might take some time.
 
-[Download Custom Configuration With All The Settings Set Above](#download-zip){ .md-button .md-button--primary #download-zip-button }  
+Your settings are the same in both ZIPs. The one for Add-in/ModDB only has additional `ZENResources` subfolders for the DirectX 11 renderer,
+one for each language version, which the Steam/GOG version doesn't need.
+
+[Download for Steam/GOG](#download-zip){ .md-button .md-button--primary data-download="steamGog" }
+[Download for Add-in/ModDB](#download-zip){ .md-button .md-button--primary data-download="addIn" }
+{ .download-buttons }
 
 {{ custom_config_scripts() }}

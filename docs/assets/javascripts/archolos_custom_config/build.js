@@ -7,7 +7,7 @@
 import { appendSections, mergeIniValues, patchIni } from "./ini.js";
 import { collectFieldValues } from "./plugin_fields.js";
 import { SETTINGS } from "./settings.js";
-import { PLUGINS, SOURCE_FILES } from "./sources.js";
+import { EDITIONS, PLUGINS, SOURCE_FILES } from "./sources.js";
 
 /** { SECTION: { Key: value } } written by the settings in settings.js. */
 export function collectIniValues(values, settings = SETTINGS) {
@@ -53,23 +53,28 @@ export async function buildFile(file, { iniValues, pluginIds, variant, readSourc
 }
 
 /**
- * Everything that's written over the source files: { iniValues, pluginIds, variant }.
+ * Everything that's written over the source files, and the edition: { iniValues, pluginIds, variant, edition }.
  * values  store snapshot (settings.js keys + plugin field keys)
+ * edition id of the game edition (EDITIONS in sources.js), decides which files are packed
  * fields  mounted plugin fields, see plugin_fields.js
  * variant one entry of archolos_variants.json
  */
-export function resolveConfig(values, { fields = [], variant = {} } = {}) {
+export function resolveConfig(values, { edition, fields = [], variant = {} }) {
+    if (!EDITIONS[edition]) {
+        throw new Error(`Unknown edition '${edition}'`);
+    }
     const pluginIds = collectPluginIds(values);
     const iniValues = mergeIniValues(collectIniValues(values), collectFieldValues(fields, values, pluginIds));
-    return { iniValues, pluginIds, variant };
+    return { iniValues, pluginIds, variant, edition };
 }
 
-/** Every file of the ZIP for a resolveConfig() result: Map(zipPath => binary string), copies included. */
+/** Every file of the ZIP for a resolveConfig() result: Map(zipPath => binary string), copies if the edition has them. */
 export async function buildFiles(config, { readSource, debug = false }) {
+    const withCopies = EDITIONS[config.edition].copies;
     const files = new Map();
     await Promise.all(SOURCE_FILES.map(async file => {
         const content = await buildFile(file, { ...config, readSource, debug });
-        for (const path of [file.path, ...(file.copies ?? [])]) {
+        for (const path of [file.path, ...(withCopies ? file.copies ?? [] : [])]) {
             files.set(path, content);
         }
     }));

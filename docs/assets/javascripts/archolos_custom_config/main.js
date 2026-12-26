@@ -12,12 +12,11 @@ import { buildFiles, resolveConfig } from "./build.js";
 import { toBinaryString } from "./ini.js";
 import { mountPluginFields } from "./plugin_fields.js";
 import { SETTINGS } from "./settings.js";
-import { SOURCE_ROOT, VARIANTS_FILE } from "./sources.js";
+import { EDITIONS, SOURCE_ROOT, VARIANTS_FILE } from "./sources.js";
 import { zipFileName } from "./zip_name.js";
 
 const DEBUG = ["127.0.0.1", "localhost"].includes(window.location.hostname);
 const CONTROL_CLASS = "config-control";
-const DOWNLOAD_BUTTON_ID = "download-zip-button";
 
 // region Store
 
@@ -118,6 +117,36 @@ function bindSelectAll(root, store) {
     }
 }
 
+/**
+ * A click anywhere in a settings row toggles its checkbox, or focuses its input or dropdown.
+ * Bound per row, not once on the document: iOS Safari only sends clicks on plain text to handlers below <body>.
+ * The control is looked up on click, because plugin fields are mounted later.
+ */
+function bindRowClicks(root) {
+    for (const row of root.querySelectorAll("tr:has([data-setting], [data-ini-field])")) {
+        let pressed = { x: 0, y: 0 };
+        row.addEventListener("mousedown", event => { pressed = { x: event.clientX, y: event.clientY }; });
+        row.addEventListener("click", event => {
+            // The control itself, links and the ⊕ tooltips keep their own click
+            if (event.target.closest(`.${CONTROL_CLASS}, a, .md-annotation`)) {
+                return;
+            }
+            // Dragging over the text only selects it. A selection alone doesn't tell: a click on selected text
+            // still has the old one, and a double-click selects a word
+            const dragged = Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y) > 4;
+            if (dragged && !window.getSelection().isCollapsed) {
+                return;
+            }
+            const control = row.querySelector(`.${CONTROL_CLASS}`);
+            if (control?.type === "checkbox") {
+                control.click();
+            } else {
+                control?.focus();
+            }
+        });
+    }
+}
+
 // endregion
 
 // region ZIP
@@ -168,6 +197,46 @@ async function buildZip(config) {
         compressionOptions: { level: 6 },
     });
 }
+
+/** `[data-download="editionId"]` buttons save the ZIP for that game edition (EDITIONS in sources.js). */
+function bindDownloads(root, store, { fieldsReady, language }) {
+    const buttons = root.querySelectorAll("[data-download]");
+    if (!buttons.length) {
+        console.warn("Custom config: no [data-download] buttons found");
+    }
+
+    let busy = false;   // shared, one ZIP at a time
+    for (const button of buttons) {
+        const edition = button.dataset.download;
+        if (!EDITIONS[edition]) {
+            console.warn(`Custom config: unknown edition '${edition}'`, button);
+            continue;
+        }
+
+        button.addEventListener("click", async event => {
+            event.preventDefault();
+            if (busy) {
+                return;
+            }
+            busy = true;
+            button.setAttribute("aria-busy", "true");
+            try {
+                const fields = await fieldsReady;
+                // Snapshot before waiting for anything else, so later changes don't end up in this ZIP
+                const values = store.snapshot();
+                const config = resolveConfig(values, { edition, fields, variant: await loadVariant(language) });
+                const [blob, name] = await Promise.all([buildZip(config), zipFileName(config)]);
+                window.saveAs(blob, name);
+            } catch (error) {
+                console.error("Custom config: failed to build the ZIP", error);
+            } finally {
+                busy = false;
+                button.removeAttribute("aria-busy");
+            }
+        });
+    }
+}
+
 // endregion
 
 function init() {
@@ -177,6 +246,7 @@ function init() {
     mountControls(document, store);
     bindVisibility(document, store);
     bindSelectAll(document, store);
+    bindRowClicks(document);
 
     // Plugin field defaults come from the section templates, the rest of the page doesn't wait for them
     const fieldsReady = mountPluginFields(document, store, { fetchSource, controlClass: CONTROL_CLASS })
@@ -185,34 +255,7 @@ function init() {
             return [];
         });
 
-    const button = document.getElementById(DOWNLOAD_BUTTON_ID);
-    if (!button) {
-        console.warn(`Custom config: #${DOWNLOAD_BUTTON_ID} not found`);
-        return;
-    }
-
-    let busy = false;
-    button.addEventListener("click", async event => {
-        event.preventDefault();
-        if (busy) {
-            return;
-        }
-        busy = true;
-        button.setAttribute("aria-busy", "true");
-        try {
-            const fields = await fieldsReady;
-            // Snapshot before waiting for anything else, so later changes don't end up in this ZIP
-            const values = store.snapshot();
-            const config = resolveConfig(values, { fields, variant: await loadVariant(language) });
-            const [blob, name] = await Promise.all([buildZip(config), zipFileName(config)]);
-            window.saveAs(blob, name);
-        } catch (error) {
-            console.error("Custom config: failed to build the ZIP", error);
-        } finally {
-            busy = false;
-            button.removeAttribute("aria-busy");
-        }
-    });
+    bindDownloads(document, store, { fieldsReady, language });
 }
 
 if (document.readyState === "loading") {

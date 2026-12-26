@@ -9,6 +9,7 @@
 | `docs/assets/javascripts/archolos_custom_config/` | Page modules, start with the header of `main.js` |
 | `macros/custom_config.toml` | Labels, notes, plugin field overrides, script tags |
 | `release.py` + `tests/pre_build.py` | Release ZIPs |
+| `CHANGELOG.md` + `changelog.py` | Release tag and description |
 | `tests/js/` | `npm test`: the page modules against the real source files |
 
 ## How a file is built
@@ -27,10 +28,24 @@ The page's ZIP name ends with a hash of everything steps 2-4 write. Adding a set
 then update the pinned name in `tests/js/zip_name.test.mjs`. It has no Archolos version on purpose: people would think
 the config only works with that version.
 
+### Game editions (page only)
+One download button each, `EDITIONS` in `sources.js`: **Steam/GOG** gets only the INIs directly in `ZENResources/`, **Add-in/ModDB**
+also the same files in a subfolder per language version (`ZEN_VARIANTS`). The edition is in the ZIP name, not in its hash.
+The release ZIPs aren't split, they always have the subfolders.
+
+### FPS limit
+- **The page only sets it for GD3D11 by default**, `zMaxFPS` and `FPS_Limit` are `0` (no limit) unless the user ticks their checkbox.
+  Feedback from Rebrond (2026-12): the `SystemPack.ini` limit causes issues, mostly with limits way above 59-61. Recommended instead:
+  the limit of the DX11 mod, or an external tool behind a wrapper (LegacyAltRenderer + MSI Afterburner).
+- The base files have the same defaults, so the release ZIPs and the troubleshooting script do too: `61` only for GD3D11. Without it nothing limits the FPS.
+
 ## Releases (`.github/workflows/main.yml`)
 - Runs when the **last** commit of a push to main starts with `release:`, or manually.
-- Tags are `YYYY.MM.DD.N` (UTC date, N from 1) and never reused. The release is a draft until its ZIPs are attached,
-  because a published release is meant to be immutable.
+- **The newest section of `CHANGELOG.md` is the release** (`changelog.py`): its heading is the tag, its text the description. Add changes to it
+  along the way. After a release, start a new section above it, otherwise the next one stops because the tag exists.
+- Tags are `YYYY.MM.DD.N` (N from 1) and never reused. The release is a draft until its ZIPs are attached,
+  because a published release is meant to be immutable. A draft left by a failed run must be deleted before the next try.
+- GitHub's generated notes come after that text. They only know merged pull requests, not commits: that's why 2026.12.21.1 only had PR #1 from 2023.
 
 ## Troubleshooting script (`archolos/troubleshooting.md`)
 - `docs/assets/sources/archolos_troubleshooting/` holds copies of `ArcholosTroubleshooting.ps1`, `archolos-plugins.json` and `archolos-texts/`
@@ -42,10 +57,18 @@ the config only works with that version.
   the paths are in `$BASE_CONFIGS`, `$VARIANT_FILE` and `$PLUGIN_CONFIGS`. GitHub Pages is case-sensitive.
 - Keep the script ASCII: Windows PowerShell reads a downloaded file without BOM as ANSI. `irm` returns it as a string
   even when served as `application/octet-stream` (checked with 5.1, not yet against GitHub Pages).
+- **The page offers two ways to start, `irm ... | iex` first and the download second.** HRY prefers the command (decided 2026-12-26), because players then
+  always get the newest version. uBlock Origin blocks copy buttons for that command on all sites, as a possible ClickFix attack (rule
+  `prevent-clipboard-write` in uAssets `filters/filters-general.txt`, checked 2026-12-23), but not copying by hand. So the page explains the warning
+  right below the command. Don't reword the command to get past it. Sites with install commands can ask for an exception, e.g. uAssets issue 35609.
+- Don't recommend "Run with PowerShell" in the right-click menu: Windows 11 (26200) runs it with `-file` and without `Bypass`, so with the default
+  policy the window just closes.
 - The page (en, pl, de) repeats things from the script, compare them after an update:
     - menu texts and numbers, also written as **4 → 2**: `$MENU_ITEMS`, `$MORE_ITEMS`, translations in `archolos-texts/`
     - languages table: `$GAME_LANGUAGES`, date in `$GAME_LANGUAGES_DATE`
-    - renderers: `$RENDERERS`, recommended extras: `"recommended":true` in `archolos-plugins.json`
+    - renderers: `$RENDERERS`, tools: `$TOOL_LIST`, DXVK table: `$DXVK_VERSIONS`
+    - recommended extras: `"recommended":true` in `archolos-plugins.json` and `InExtras` in `$TOOL_LIST`, their menu (3 → 6): `Select-RecommendedExtra`
+    - the readme of the script project explains all of it, and its `notes/plan.md` says what changed for the page
 
 ## Union plugin templates
 - **A plugin update only needs its template replaced** with the section the game writes: keep CRLF and ASCII, and drop the

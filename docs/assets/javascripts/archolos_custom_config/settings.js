@@ -143,14 +143,25 @@ export const SETTINGS = {
         },
     },
 
-    // The same limit everywhere, 0 = no limit
+    // 0 = no limit. Written by the two settings below, an unticked one writes 0 to its files
     fpsLimit: {
         default: 61,
         controls: { number: numberInput({ min: 0, integer: true }) },
-        ini: value => ({
-            ENGINE: { zMaxFPS: value },         // Gothic.ini, matches both its ZMAXFPS and zMaxFPS lines
-            PARAMETERS: { FPS_Limit: value },   // SystemPack.ini
-            General: { FpsLimit: value },       // GD3D11/UserSettings.ini
+    },
+
+    fpsLimitDx11: {
+        default: true,
+        controls: { checkbox: checkbox() },
+        ini: (enabled, { fpsLimit }) => ({ General: { FpsLimit: enabled ? fpsLimit : 0 } }),   // GD3D11/UserSettings.ini
+    },
+
+    // Off by default: the limit in SystemPack.ini causes issues, see notes/archolos-config.md
+    fpsLimitGame: {
+        default: false,
+        controls: { checkbox: checkbox() },
+        ini: (enabled, { fpsLimit }) => ({
+            ENGINE: { zMaxFPS: enabled ? fpsLimit : 0 },         // Gothic.ini, matches both its ZMAXFPS and zMaxFPS lines
+            PARAMETERS: { FPS_Limit: enabled ? fpsLimit : 0 },   // SystemPack.ini
         }),
     },
 

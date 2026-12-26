@@ -1,11 +1,12 @@
 name: Release
-# Builds the config ZIPs and publishes them as a new GitHub release with a new date tag.
+# Builds the config ZIPs and publishes them as a new GitHub release.
 # Runs for commits on main whose message starts with `release:`, or manually.
+# The newest section of CHANGELOG.md is what gets released: its heading is the tag, its text the description.
 #
 # Releases are meant to be immutable (repo Settings > General > Releases > "Enable release immutability"):
 # a published release, its assets and its tag can't change. So the release is created as a draft,
-# the assets are attached, and only then it's published. An existing tag is never reused or moved,
-# tags are `YYYY.MM.DD.N`, where N counts the releases of that (UTC) day from 1.
+# the assets are attached, and only then it's published. An existing tag is never reused or moved:
+# without a new section in the changelog, the release stops before anything is built.
 on:
   push:
     branches:
@@ -26,6 +27,24 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - uses: astral-sh/setup-uv@v7
+
+      # The scripts only use the standard library, no need to install the project
+      - name: Read the changelog
+        id: changelog
+        run: uv run --no-project --python 3.13 python changelog.py "$RUNNER_TEMP/notes.md" >> "$GITHUB_OUTPUT"
+
+      - name: Check that the version is new
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.changelog.outputs.tag }}
+        run: |
+          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" > /dev/null || gh release view "$TAG" > /dev/null 2>&1; then
+            echo "::error file=CHANGELOG.md::$TAG already exists as a tag, release or draft. Start a new section in CHANGELOG.md, or delete the draft of a failed run."
+            exit 1
+          fi
+          echo "Release tag: $TAG"
+
       - uses: actions/setup-node@v6
         with:
           node-version: lts/*
@@ -34,11 +53,8 @@ jobs:
       - name: Run JS Tests
         run: npm test
 
-      - uses: astral-sh/setup-uv@v7
-
-      # The scripts only use the standard library, no need to install the project
       - name: Run Pre-Build Tests
-        run: uv run --no-project --python 3.13 python -m unittest tests/pre_build.py
+        run: uv run --no-project --python 3.13 python -m unittest tests/pre_build.py tests/changelog_section.py
 
       - name: Build artifacts
         run: uv run --no-project --python 3.13 python release.py
@@ -46,34 +62,21 @@ jobs:
       - name: Run Post-Build Tests
         run: uv run --no-project --python 3.13 python -m unittest tests/post_build.py
 
-      - name: Pick a new tag
-        id: tag
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          base="$(date -u +'%Y.%m.%d')"
-          n=1
-          tag="$base.$n"
-          while git ls-remote --exit-code --tags origin "refs/tags/$tag" > /dev/null || gh release view "$tag" > /dev/null 2>&1; do
-            n=$((n + 1))
-            tag="$base.$n"
-          done
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
-          echo "Release tag: $tag"
-
+      # --generate-notes adds merged pull requests, their new contributors and the "Full Changelog" link below the notes
       - name: Create draft release with the artifacts
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.tag.outputs.tag }}
+          TAG: ${{ steps.changelog.outputs.tag }}
         run: |
           gh release create "$TAG" ./*.zip \
             --draft \
             --target "$GITHUB_SHA" \
             --title "$TAG" \
+            --notes "$(cat "$RUNNER_TEMP/notes.md")" \
             --generate-notes
 
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.tag.outputs.tag }}
+          TAG: ${{ steps.changelog.outputs.tag }}
         run: gh release edit "$TAG" --draft=false --latest

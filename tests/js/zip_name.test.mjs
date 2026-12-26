@@ -10,14 +10,18 @@ import { configHash, zipFileName } from "../../docs/assets/javascripts/archolos_
 const { variants } = JSON.parse(await readFile(new URL(VARIANTS_FILE, SOURCE_ROOT), "utf8"));
 
 const FIELDS = [{ storeKey: "ini:UNION_QUICKLOOT/Key", section: "UNION_QUICKLOOT", key: "Key", pluginId: "quickLoot" }];
-const config = (changes = {}, variant = variants.en) =>
-    resolveConfig({ ...defaultValues(), "ini:UNION_QUICKLOOT/Key": "KEY_V", ...changes }, { fields: FIELDS, variant });
+const config = (changes = {}, variant = variants.en, edition = "steamGog") =>
+    resolveConfig({ ...defaultValues(), "ini:UNION_QUICKLOOT/Key": "KEY_V", ...changes }, { edition, fields: FIELDS, variant });
 const hash = (...args) => configHash(config(...args));
 
 describe("zipFileName", () => {
-    it("has the MotD tag (no Archolos version) and a reproducible hash", async () => {
+    it("has the MotD tag (no Archolos version), the game edition and a reproducible hash", async () => {
         // Pinned: changes only when the settings, their defaults or the hashing change
-        assert.equal(await zipFileName(config()), "TheChroniclesOfMyrtana_MotD_c39e2ed1.zip");
+        assert.equal(await zipFileName(config()), "TheChroniclesOfMyrtana_MotD_Steam-GOG_1eab77ba.zip");
+        assert.equal(
+            await zipFileName(config({}, variants.en, "addIn")),
+            "TheChroniclesOfMyrtana_MotD_Add-in-ModDB_1eab77ba.zip",
+        );
     });
 });
 
@@ -30,6 +34,8 @@ describe("configHash", () => {
             mouseSmoothing: 0,
             screenResolution: { width: 2560, height: 1440 },
             fpsLimit: 144,
+            fpsLimitDx11: false,
+            fpsLimitGame: true,
             startupWindowed: false,
             itemHighlight: false,
             invCatG1Mode: true,

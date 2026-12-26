@@ -100,6 +100,16 @@ en = "FPS limit"
 pl = "Limit FPS"
 de = "FPS-Limit"
 
+[labels.fpsLimitDx11]
+en = "Set the limit for DX11"
+pl = "Ustaw limit dla DX11"
+de = "Limit für DX11 setzen"
+
+[labels.fpsLimitGame]
+en = "Set the limit for `Gothic.ini` and `SystemPack.ini`"
+pl = "Ustaw limit dla `Gothic.ini` i `SystemPack.ini`"
+de = "Limit für `Gothic.ini` und `SystemPack.ini` setzen"
+
 [labels.invMaxColumns]
 en = "Maximum number of inventory columns"
 pl = "Maksymalna liczba kolumn w ekwipunku"
@@ -208,9 +218,20 @@ de = "Gegenstände im Fokus pulsieren (schwellen an), damit sie besser auffallen
 
 [notes.fpsLimit]
 icon = "⚠️"
-en = "⚠️ A very high limit, or none at all, can break animations and the logic of catching ledges when jumping. Raise it gradually and lower it again if you notice such problems. `0` means no limit. The same value is written to `Gothic.ini` (`zMaxFPS`), `SystemPack.ini` (`FPS_Limit`) and the GD3D11 `UserSettings.ini` (`FpsLimit`)."
-pl = "⚠️ Bardzo wysoki limit lub jego brak może psuć animacje i łapanie się krawędzi podczas skoku. Zwiększaj go stopniowo i zmniejsz z powrotem, jeśli zauważysz takie problemy. `0` oznacza brak limitu. Ta sama wartość jest zapisywana w `Gothic.ini` (`zMaxFPS`), `SystemPack.ini` (`FPS_Limit`) i w `UserSettings.ini` GD3D11 (`FpsLimit`)."
-de = "⚠️ Ein sehr hohes Limit oder gar keins kann Animationen und das Festhalten an Kanten beim Springen stören. Erhöhe es schrittweise und senke es wieder, wenn dir solche Probleme auffallen. `0` bedeutet kein Limit. Derselbe Wert wird in die `Gothic.ini` (`zMaxFPS`), die `SystemPack.ini` (`FPS_Limit`) und die `UserSettings.ini` von GD3D11 (`FpsLimit`) geschrieben."
+en = "⚠️ A very high limit, or none at all, can break animations and the logic of catching ledges when jumping. Raise it gradually and lower it again if you notice such problems. `0` means no limit. The two options below decide where the limit is set."
+pl = "⚠️ Bardzo wysoki limit lub jego brak może psuć animacje i łapanie się krawędzi podczas skoku. Zwiększaj go stopniowo i zmniejsz z powrotem, jeśli zauważysz takie problemy. `0` oznacza brak limitu. Dwie opcje poniżej decydują, gdzie limit zostanie ustawiony."
+de = "⚠️ Ein sehr hohes Limit oder gar keins kann Animationen und das Festhalten an Kanten beim Springen stören. Erhöhe es schrittweise und senke es wieder, wenn dir solche Probleme auffallen. `0` bedeutet kein Limit. Die beiden Optionen darunter legen fest, wo das Limit gesetzt wird."
+
+[notes.fpsLimitDx11]
+en = "Recommended: the DirectX 11 renderer limits the FPS (`FpsLimit` in the GD3D11 `UserSettings.ini`). When turned off, the value is `0`, so no limit."
+pl = "Zalecane: FPS ogranicza renderer DirectX 11 (`FpsLimit` w `UserSettings.ini` GD3D11). Po wyłączeniu wartość to `0`, czyli brak limitu."
+de = "Empfohlen: Der DirectX-11-Renderer begrenzt die FPS (`FpsLimit` in der `UserSettings.ini` von GD3D11). Ausgeschaltet ist der Wert `0`, also kein Limit."
+
+[notes.fpsLimitGame]
+icon = "⚠️"
+en = "⚠️ Not recommended: the limit in `SystemPack.ini` can cause issues, especially when it's much higher than 60. Limit the FPS with the DirectX 11 renderer instead. Without it, use a wrapper like [LegacyAltRenderer](https://github.com/SaiyansKing/Gothic-LegacyAltRenderer/releases) and an external tool like MSI Afterburner. When turned off, `zMaxFPS` in `Gothic.ini` and `FPS_Limit` in `SystemPack.ini` are `0`, so no limit."
+pl = "⚠️ Niezalecane: limit w `SystemPack.ini` może powodować problemy, szczególnie gdy jest dużo wyższy niż 60. Zamiast tego ogranicz FPS rendererem DirectX 11. Bez niego użyj wrappera, np. [LegacyAltRenderer](https://github.com/SaiyansKing/Gothic-LegacyAltRenderer/releases), i zewnętrznego narzędzia, np. MSI Afterburner. Po wyłączeniu `zMaxFPS` w `Gothic.ini` i `FPS_Limit` w `SystemPack.ini` mają wartość `0`, czyli brak limitu."
+de = "⚠️ Nicht empfohlen: Das Limit in der `SystemPack.ini` kann Probleme verursachen, besonders wenn es viel höher als 60 ist. Begrenze die FPS stattdessen mit dem DirectX-11-Renderer. Ohne ihn nimm einen Wrapper wie den [LegacyAltRenderer](https://github.com/SaiyansKing/Gothic-LegacyAltRenderer/releases) und ein externes Tool wie MSI Afterburner. Ausgeschaltet sind `zMaxFPS` in der `Gothic.ini` und `FPS_Limit` in der `SystemPack.ini` `0`, also kein Limit."
 
 [notes.invMaxColumns]
 icon = "⚠️"

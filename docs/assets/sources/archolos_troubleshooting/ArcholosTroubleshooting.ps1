@@ -23,6 +23,8 @@ param(
     [switch]$PluginConfig,
     [switch]$Renderer,
     [switch]$RendererPlugins,
+    [switch]$Tools,
+    [switch]$Compatibility,
     [string]$UnpackTo,
     [string[]]$Uninstall,
     [switch]$Help,
@@ -70,8 +72,6 @@ $global:LASTEXITCODE = & {
     # The list of Union plugins. It is kept next to this script, so that players do not load the
     # Sefaris page. notes\scripts\update-plugins.ps1 updates it. Plugins with "recommended": true are
     # listed last, next to the question. Use it only for plugins that were tested with Archolos.
-    # A line with a "repository" instead of a "url" is a tool: the script takes its newest release on GitHub,
-    # which has to be a zip with the folders Data and System of the game.
     $PLUGIN_FILE = 'archolos-plugins.json'
 
     # ==== Values: the check of the game files ====
@@ -94,8 +94,10 @@ $global:LASTEXITCODE = & {
         'System\TheChroniclesOfMyrtana.ini'
         # Your settings for the DirectX 11 renderer. They stay when it is removed, for the next installation
         'System\GD3D11\UserSettings.ini'
-        # The same for GRawInput. The file is not on record if it was there before the installation
+        # The same for the tools. These files are not on record if they were there before the installation
         'System\GRawInput.ini'
+        'System\dxvk.conf'
+        'System\legacyaltrenderer.ini'    # what was picked in the window of the LegacyAltRenderer
         # Archives
         '*.zip'
         '*.7z'
@@ -115,6 +117,7 @@ $global:LASTEXITCODE = & {
         '*.rpt'
         'System\Log.txt'
         'System\MSSSOFT.M3D'
+        '*.dxvk-cache'    # from DXVK before version 2.7, also the one in the LegacyAltRenderer
         'desktop.ini'    # from Windows: how it shows a folder
         '*\desktop.ini'
     )
@@ -168,18 +171,50 @@ $global:LASTEXITCODE = & {
     # What GOG Galaxy and GOG's installer add to the game folder. For the GOG version, these are exceptions.
     $GOG_FILES = 'goggame-*', 'gog.ico', 'goglog.ini', 'support.ico', 'project.json', 'unins*', '*.lnk', '__redist\*', '__support\*'
 
-    # ==== Values: plugins, renderers and HRY's settings ====
+    # ==== Values: plugins, renderers, tools and HRY's settings ====
 
-    # The DirectX 11 renderers to choose from. The first one is what HRY recommends. Always the newest
-    # release by date, also if it is marked as a test version, and only what is in its zip.
+    # The renderers to choose from. The first one is what HRY recommends. Always the newest release by date,
+    # also if it is marked as a test version, and only what is in its zip.
+    #   NotDx11   does not use DirectX 11, so DXVK and UserSettings.ini are of no use for it. It has to be last.
     $RENDERERS = @(
         [PSCustomObject]@{ Name = 'GD3D11-RB'; Repository = 'Rebrond/GD3D11-RB'; About = 'DirectX 11 renderer by Rebrond. The author says that AI tools helped to make the changes' }
         [PSCustomObject]@{ Name = 'GD3D11-SaiyansKing'; Repository = 'SaiyansKing/GD3D11'; About = 'By SaiyansKing. GD3D11-RB is based on it' }
         [PSCustomObject]@{ Name = 'GD3D11-kirides'; Repository = 'kirides/GD3D11'; About = 'By kirides. Since December 22, 2026, it has a workaround for a crash when saving in Archolos 2.0' }
         [PSCustomObject]@{ Name = 'GD3D11-fyryNy'; Repository = 'fyryNy/GD3D11'; About = 'By fyryNy' }
+        [PSCustomObject]@{ Name = 'LegacyAltRenderer'; Repository = 'SaiyansKing/Gothic-LegacyAltRenderer'; NotDx11 = $true; About = 'By SaiyansKing. Runs the game with DirectX 12, DirectX 9, Vulkan or OpenGL' }
     )
+    $DX11_RENDERERS = @($RENDERERS | Where-Object { -not $_.NotDx11 }).Name
     $GITHUB_API_URL = 'https://api.github.com/repos/'
     $SKIPPED_ZIPS = 'debug|spacer'    # zips of a release for developers, or for the world editor Spacer
+    $RENDERER_FILE = 'System\ddraw.dll'    # every renderer has it, also one that was not installed by this script
+
+    # The versions of DXVK to choose from. A new one needs a newer graphics driver than an old one.
+    #   Archive       takes the newest release with an archive of this name
+    #   Tag, Sha256   exactly this release, and the checksum of its archive. GitHub has none for 1.10.3, so that
+    #                 one is from Winetricks.
+    # AMD's driver for the Radeon RX 400, RX 500 and Vega lacks something that DXVK needs since version 2.7.
+    $DXVK_VERSIONS = @(
+        [PSCustomObject]@{ Version = '3'; Archive = '^dxvk-3\.[\d.]+\.tar\.gz\z'
+            About = 'Newest release. Needs Vulkan 1.4. For the Radeon RX 5000 and 6000, its authors recommend version 2' }
+        [PSCustomObject]@{ Version = '2.7.1'; Tag = 'v2.7.1'; Sha256 = 'd85ce7c79f57ecd765aaa1b9e7007cb875e6fde9f6d331df799bce73d513ce87'
+            About = 'Needs Vulkan 1.3. Also for the Radeon RX 5000 and 6000, but not for the RX 400, RX 500 and Vega' }
+        [PSCustomObject]@{ Version = '2.6.2'; Tag = 'v2.6.2'; Sha256 = '17761876556afd55736cb895d184f5a1c55d43350f1b1e3b129f8d28706d7992'
+            About = 'Needs Vulkan 1.3. Also for the Radeon RX 400, RX 500 and Vega' }
+        [PSCustomObject]@{ Version = '1.10.3'; Tag = 'v1.10.3'; Sha256 = '8d1a3c912761b450c879f98478ae64f6f6639e40ce6848170a0f6b8596fd53c6'
+            About = 'Needs Vulkan 1.1. For older graphics cards and drivers' }
+    )
+
+    # Tools that HRY recommends. They are not Union plugins. Always the newest release by date.
+    #   InExtras        also a part of HRY's recommended extras (menu item 3)
+    #   NeedsRenderer   only of use together with a DirectX 11 renderer
+    #   Versions        the player picks one of these. What it says about the release counts instead of the rest
+    #   Archive, Files  for a release that is a .tar.gz: the name of the archive, and the files to take from it,
+    #                   which go into System. Without them, it is a zip with the folders Data and System.
+    $TOOL_LIST = @(
+        [PSCustomObject]@{ Name = 'GRawInput'; Repository = 'SaiyansKing/GRawInput'; InExtras = $true; About = 'Takes mouse and keyboard input directly from Windows. Helps with fast mice, Alt+Tab and overlays' }
+        [PSCustomObject]@{ Name = 'DXVK'; Repository = 'doitsujin/dxvk'; NeedsRenderer = $true; Versions = $DXVK_VERSIONS; Archive = '^dxvk-\d[\w.]*\.tar\.gz\z'; Files = 'x32/d3d11.dll', 'x32/dxgi.dll'
+            About = 'Runs a DirectX 11 renderer through Vulkan. Usually best for AMD graphics cards. Needs a renderer and does not work on every PC' }
+    )
 
     # The only places in the game where plugins, renderers and tools may put files: these folders, and in Data
     # these archives of the renderers and of GRawInput. So no download can replace an archive of the game.
@@ -191,7 +226,7 @@ $global:LASTEXITCODE = & {
 
     # The base settings: a safe starting point with a resolution of 1920x1080, which the player can change in
     # the game. They replace these files as a whole. A file without its Section is damaged. $VARIANT_FILE has
-    # the values that depend on the language of the game.
+    # the values that depend on the language. The player picks one, and the one of the game is recommended.
     $VARIANT_FILE = 'archolos_variants.json'
     $BASE_CONFIGS = @(
         [PSCustomObject]@{ Path = 'System\Gothic.ini'; File = 'archolos/system/gothic.ini'; Section = 'GAME' }
@@ -229,6 +264,14 @@ $global:LASTEXITCODE = & {
     # In the log, followed by the path. Do not change it, or the script does not understand old logs any more.
     $EXCLUDED_TEXT = 'OK: Excluded in Windows Defender: '
 
+    # ==== Values: DEP and High DPI ====
+
+    # Where Windows keeps its compatibility settings, for each user and for the whole PC. A value has the path
+    # of a program as its name, and words such as these two. The installer of Union sets both of them.
+    $COMPAT_KEY = 'Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers'
+    $COMPAT_NO_DEP = 'DisableNXShowUI'
+    $COMPAT_HIGH_DPI = 'HighDpiAware'
+
     # ==== Values: internet ====
 
     # The only addresses that the script talks to. Invoke-Web refuses all others, also if a server sends the
@@ -257,18 +300,20 @@ $global:LASTEXITCODE = & {
         Check             = 'Check the game files'
         Steps             = "Recommended setup from the game's authors, step by step"
         RecommendedExtras = "HRY's recommended extras: plugins, DirectX 11 renderer and settings"
-        More              = 'More options: languages, other plugins, uninstall'
+        More              = 'More options: languages, other plugins, tools, uninstall'
         Cleanup           = 'Move unexpected files out of the game folder'
     }
     $MORE_ITEMS = [ordered]@{
         Language        = 'Languages of the game, and how to switch'
         Plugins         = 'Install or update Union plugins'
         PluginConfig    = "HRY's settings for plugins, in Gothic.ini"
-        Renderer        = 'Install, update or change the DirectX 11 renderer'
+        Renderer        = 'Install, update or change the renderer: DirectX 11 or an alternative'
         RendererPlugins = 'Install or update GD3D11-RB, and choose from its optional plugins'
-        Uninstall       = 'Remove plugins or the renderer'
+        Tools           = 'Install or update tools: GRawInput and DXVK'
+        Uninstall       = 'Remove plugins, tools or the renderer'
         GameDir         = 'Choose another game folder'
         ScriptLanguage  = 'Language of this script'
+        Compatibility   = 'DEP and High DPI, if the game crashes or looks blurry'
         RestoreSystem   = 'Restore the System folder from your system.zip'
     }
 
@@ -283,6 +328,9 @@ contents. If the list is missing or was made for another game version or languag
 first makes one from Steam's data on this PC. For the GOG version, it asks before it downloads the
 list from GOG. If GOG has none for the installed version, the check uses the one for the newest
 version, and no files are moved. There is no menu if the input or output is redirected.
+The check also says if Gothic.ini, SystemPack.ini or the renderer's UserSettings.ini can't be
+changed, because then a new resolution, for example, does not stay. With the menu, it offers to
+turn read-only off.
 
 -Cleanup          Also moves every UNEXPECTED file out of the game directory, and the files the
                   game creates when it runs. Exceptions stay where they are.
@@ -303,16 +351,18 @@ version, and no files are moved. There is no menu if the input or output is redi
                   verify the rest.
 -RecommendedExtras [all or settings]
                   Installs or updates what HRY recommends for playing: the recommended Union plugins,
-                  the DirectX 11 renderer and HRY's base settings. They are not from the game's
-                  authors. Shows the list and asks which of them. "all" and "settings" skip that.
+                  the mouse tool GRawInput, the DirectX 11 renderer and HRY's base settings. They are
+                  not from the game's authors. Shows the list and asks which of them. "all" and
+                  "settings" skip that.
                   The base settings are a safe starting point with a resolution of 1920x1080. They
                   replace Gothic.ini, SystemPack.ini and the renderer's UserSettings.ini. The script
-                  asks before that, and the old files go to the backup folder. Without them, it
-                  offers HRY's settings for the plugins and the renderer.
+                  asks before that, and for which language: Polish, English or German. The old files
+                  go to the backup folder. Without them, it offers HRY's settings for the plugins and
+                  the renderer.
 -Language [name]  Shows which languages Steam has on which branch, and how to switch. Without a
                   name, shows the list and asks. Needs internet for current data.
--Plugins [names]  Installs or updates Union plugins from sefaris.eu, in Data\Plugins, and the mouse tool
-                  GRawInput from GitHub. Separate several names with commas. Without a name, shows a list to pick from, with the
+-Plugins [names]  Installs or updates Union plugins from sefaris.eu, in Data\Plugins. Separate several
+                  names with commas. Without a name, shows a list to pick from, with the
                   recommended ones at the end. The others were not tested with Archolos.
                   "recommended" or "rec" stands for all recommended ones.
 -PluginConfig [names]
@@ -322,11 +372,22 @@ version, and no files are moved. There is no menu if the input or output is redi
                   different, it shows them and asks before it replaces them.
 -Renderer [name]  Installs or updates a DirectX 11 renderer. Always the newest release, also if it is a
                   test version. Without a name, shows the list and asks. HRY recommends RB. The others
-                  are SaiyansKing, kirides and fyryNy. Only one can be installed, so it replaces
-                  another one.
+                  are SaiyansKing, kirides and fyryNy. If none of them works, LegacyAltRenderer is an
+                  alternative without DirectX 11. HRY recommends to pick DirectX12 in its window. Only
+                  one renderer can be installed, so it replaces another one.
 -RendererPlugins [names]
                   Installs or updates GD3D11-RB, and lets you choose from its optional plugins. To
                   skip the questions, add their names, "all" or "none".
+-Tools [names]    Installs or updates tools that HRY recommends. Without a name, shows the list and asks.
+                  GRawInput takes mouse and keyboard input directly from Windows. DXVK runs a DirectX 11
+                  renderer through Vulkan, which is usually best for AMD graphics cards. The script warns
+                  if there is no renderer, then shows the graphics cards of this PC and asks for the
+                  version. To skip that question, add it to the name: DXVK-3 is the newest release for
+                  drivers with Vulkan 1.4, DXVK-2.7.1 and DXVK-2.6.2 are for 1.3, and DXVK-1.10.3 for 1.1.
+-Compatibility    Shows whether Windows runs Gothic2.exe with DEP, a memory protection that can stop old
+                  games with "Access Violation", and whether it enlarges the game, which can make it
+                  blurry (High DPI). Offers to change it if that helps, only for this program and this
+                  Windows user, without admin rights. Run it again to undo it.
 -UnpackTo <path>  Together with -Renderer: only unpacks the renderer to a new folder in this one.
                   The game is not changed. Without a name, it is GD3D11-RB.
 -Uninstall <name> Removes extras that this script installed and puts back the files they replaced.
@@ -366,6 +427,7 @@ Examples:
     .\ArcholosTroubleshooting.ps1 -PluginConfig all
     .\ArcholosTroubleshooting.ps1 -Renderer
     .\ArcholosTroubleshooting.ps1 -Renderer SaiyansKing
+    .\ArcholosTroubleshooting.ps1 -Tools DXVK
     .\ArcholosTroubleshooting.ps1 -GameDir 'D:\SteamLibrary\steamapps\common\TheChroniclesOfMyrtana'
 '@
 
@@ -565,13 +627,19 @@ Examples:
         }
     }
 
-    # Enter means the default. Yes needs someone at the keyboard, not just the end of piped input.
-    # The first letter of "yes" in the player's language counts, and y always does.
+    # Asks until the answer is yes, no or Enter. Enter means the default. Yes needs someone at the keyboard, not
+    # just the end of piped input. The first letter of "yes" in the player's language counts, and y always does.
     function Read-YesNo([string]$Question, [switch]$DefaultYes) {
         $y = (Get-Text 'y/n').Split('/')[0]
         $choices = if ($DefaultYes) { "[$($y.ToUpper())/n]" } else { "[$y/N]" }
-        $answer = Read-Answer "$Question $choices"
-        $yes = ($answer -match '^\s*(\p{L})' -and $Matches[1] -in 'y', $y) -or ($DefaultYes -and $null -ne $answer -and -not $answer.Trim() -and -not [Console]::IsInputRedirected)
+        while ($true) {
+            $answer = Read-Answer "$Question $choices"
+            $letter = "$answer".Trim() -replace '(?s)^(.).*', '$1'
+            if (-not $letter -or $letter -in 'y', $y, 'n') { break }
+            Write-Host (Get-Text 'Not clear: {0}. Please type {1} or n.' $answer $y) -ForegroundColor Yellow
+        }
+        # Without a letter it is never yes, also if a damaged text has none for it
+        $yes = ($letter -and $letter -in 'y', $y) -or ($DefaultYes -and $null -ne $answer -and -not $answer.Trim() -and -not [Console]::IsInputRedirected)
         Add-LogLine "$(Get-English $Question) $(if ($yes) { 'yes' } else { 'no' })"
         return $yes
     }
@@ -1050,11 +1118,12 @@ Examples:
             if ($left) { throw (Get-Text '{0} was only partly uninstalled. Files left: {1}. Close the game and try again.' $extra.Name $left.Count) }
             Write-Log (Get-Text 'Uninstalled {0}' $extra.Name) -ForegroundColor Green
         }
+        if ($Names | Where-Object { $_ -in $RENDERERS.Name }) { Show-UselessTool }
     }
 
     # ---- Plugins and tools ----
 
-    # Returns the plugins to choose from: Name, Url or Repository, About, Recommended. The recommended ones come first.
+    # Returns the plugins to choose from: Name, Url, About, Recommended. The recommended ones come first.
     # There may be a hosted list and one next to the script. The newer one counts: a downloaded one may be old,
     # and one that was just changed may not be hosted yet.
     function Get-CurrentPlugin {
@@ -1073,7 +1142,7 @@ Examples:
         }
         elseif ($data) { Add-LogLine "List of plugins: $BASE_URL/$PLUGIN_FILE" }
         # The name becomes the name of a file or folder, so it can't be ".."
-        $list = @($data.plugins | Where-Object { $_.name -match '^\w[\w.-]*\z' -and ($_.url -or $_.repository -match '^[\w.-]+/[\w.-]+\z') } | Sort-Object { $_.recommended -ne $true }, name)
+        $list = @($data.plugins | Where-Object { $_.name -match '^\w[\w.-]*\z' -and $_.url } | Sort-Object { $_.recommended -ne $true }, name)
         if (-not $list) { throw (Get-Text 'Could not get the list of plugins ({0}).{1}' $PLUGIN_FILE $reason) }
         Write-Log (Get-Text 'Union plugins on sefaris.eu, as of {0}' $data.updated)
         return $list
@@ -1084,7 +1153,7 @@ Examples:
         $found = @(foreach ($word in ($Words -split '[,\s]+' | Where-Object { $_ })) {
                 $name = $List | Where-Object { $_ -eq ($word -replace '\.(vdf|dll)$') }
                 if (-not $name -and $word -match '^\d{1,3}$' -and [int]$word -ge 1 -and [int]$word -le $List.Count) { $name = $List[[int]$word - 1] }
-                if (-not $name) { throw (Get-Text 'Unknown plugin: {0}. Available: {1}' $word ($List -join ', ')) }
+                if (-not $name) { throw (Get-Text 'Unknown name: {0}. Available: {1}' $word ($List -join ', ')) }
                 $name
             })
         return $found | Select-Object -Unique
@@ -1114,43 +1183,134 @@ Examples:
         return $list | Where-Object { $_.Name -in $picked }
     }
 
+    # Returns the tools with the given names. Without names, shows the list and asks.
+    function Select-Tool([string]$Names) {
+        if (-not $Names) {
+            $installed = @(Get-Extra | ForEach-Object { $_.Name })
+            Write-Log (Get-Text 'Tools that HRY recommends. They are not Union plugins. You can choose the version of DXVK.')
+            for ($i = 0; $i -lt $TOOL_LIST.Count; $i++) {
+                $mark = if ($TOOL_LIST[$i].Name -in $installed) { "$(Get-Text '[installed]') " }
+                Write-Host ('{0,3}. {1,-12}{2}{3}' -f ($i + 1), $TOOL_LIST[$i].Name, $mark, (Get-Text $TOOL_LIST[$i].About))
+            }
+            Write-Host ''
+            $Names = Read-Answer (Get-Text 'Numbers or names to install, separated by commas. Enter = none')
+        }
+        # "DXVK-2.7.1" is a tool and its version
+        $versions = @{}
+        $words = foreach ($word in ($Names -split '[,\s]+' | Where-Object { $_ })) {
+            $parts = $word.Split('-', 2)
+            if ($parts[1]) { $versions[$parts[0]] = $parts[1] }
+            $parts[0]
+        }
+        $picked = @(Resolve-Name ($words -join ',') $TOOL_LIST.Name)
+        foreach ($tool in ($TOOL_LIST | Where-Object { $_.Name -in $picked })) {
+            $version = $versions[$tool.Name]
+            if ($version -and $version -notin $tool.Versions.Version) {
+                $known = if ($tool.Versions) { $tool.Versions | ForEach-Object { "$($tool.Name)-$($_.Version)" } } else { $TOOL_LIST.Name }
+                throw (Get-Text 'Unknown name: {0}. Available: {1}' "$($tool.Name)-$version" ($known -join ', '))
+            }
+            if ($tool.NeedsRenderer -and -not (Test-Dx11Renderer)) {
+                Write-LogWarning (Get-Text 'There is no DirectX 11 renderer in the game folder, and {0} does nothing without one.' $tool.Name)
+                Write-Hint (Get-Text 'To install the renderer first,') 'Renderer'
+                if (-not (Read-YesNo (Get-Text 'Install {0} anyway?' $tool.Name))) { continue }
+            }
+            if ($tool.Versions) {
+                if (-not $version) { $version = Select-DxvkVersion }
+                if (-not $version) { continue }
+                # A copy of the tool with the Archive, or the Tag and Sha256, of this version
+                $tool = $tool.PSObject.Copy()
+                ($tool.Versions | Where-Object { $_.Version -eq $version }).PSObject.Properties | ForEach-Object { $tool | Add-Member $_.Name $_.Value -Force }
+            }
+            Add-LogLine "Tool picked: $($tool.Name) $version".TrimEnd()
+            $tool
+        }
+    }
+
+    # Shows the graphics cards of this PC and the versions of DXVK. Returns the version that the player picks,
+    # or nothing.
+    function Select-DxvkVersion {
+        Write-Log ''
+        Write-Log (Get-Text 'Graphics cards of this PC, detected as:')
+        $cards = @(Get-GraphicsCard)
+        foreach ($card in $cards) { Write-Log ('   {0}, {1}' -f $card.Name, $(if ($card.Vulkan) { "Vulkan $($card.Vulkan)" } else { Get-Text 'Vulkan version not found' })) }
+        if (-not $cards) { Write-Log (Get-Text '   no graphics card found') }
+        Write-Log ''
+        Write-Log (Get-Text 'According to HRY, DXVK usually works best with AMD graphics cards. Which version fits depends on the Vulkan version of your graphics driver. If one causes problems, try an older one.')
+        $installed = (Get-Extra | Where-Object { $_.Name -eq 'DXVK' }).Version
+        for ($i = 0; $i -lt $DXVK_VERSIONS.Count; $i++) {
+            $version = $DXVK_VERSIONS[$i].Version
+            $mark = if ($installed -match "^v$([regex]::Escape($version))(\.|\z)") { "$(Get-Text '[installed]') " }
+            Write-Host ('{0,3}. {1,-13}{2}{3}' -f ($i + 1), "DXVK $version", $mark, (Get-Text $DXVK_VERSIONS[$i].About))
+        }
+        Write-Host ''
+        $number = Read-Choice (Get-Text 'Number, or Enter for nothing') $DXVK_VERSIONS.Count
+        if ($number) { return $DXVK_VERSIONS[$number - 1].Version }
+    }
+
+    # Returns the graphics cards of this PC: Name, and the Vulkan version of the driver for 32-bit programs. The
+    # version is empty if there is none, or if the driver is so old that it is not listed with the card.
+    function Get-GraphicsCard {
+        foreach ($card in @(Get-CimInstance Win32_VideoController -OperationTimeoutSec 20 -ErrorAction SilentlyContinue)) {
+            if ($card.PNPDeviceID -match '^(ROOT|SWD)\\') { continue }    # screens that only a program has made
+            try {
+                $driver = (Get-ItemProperty -LiteralPath "HKLM:\SYSTEM\CurrentControlSet\Enum\$($card.PNPDeviceID)" -ErrorAction Stop).Driver
+                $file = @((Get-ItemProperty -LiteralPath "HKLM:\SYSTEM\CurrentControlSet\Control\Class\$driver" -ErrorAction Stop).VulkanDriverNameWoW)[0]
+                $vulkan = ([IO.File]::ReadAllText($file) | ConvertFrom-Json).ICD.api_version -replace '^(\d+\.\d+).*', '$1'
+            }
+            catch { $vulkan = '' }
+            [PSCustomObject]@{ Name = $card.Name; Vulkan = $vulkan }
+        }
+    }
+
+    # Warns about a tool that is still there although its DirectX 11 renderer is not.
+    function Show-UselessTool {
+        $extras = @(Get-Extra)
+        $names = @($TOOL_LIST | Where-Object { $_.NeedsRenderer -and $_.Name -in $extras.Name } | ForEach-Object { $_.Name }) -join ', '
+        if (-not $names -or (Test-Dx11Renderer)) { return }
+        Write-LogWarning (Get-Text 'There is no DirectX 11 renderer in the game folder, and {0} does nothing without one.' $names)
+        Write-Hint (Get-Text 'To remove it too,') "Uninstall $names"
+    }
+
     # Shows the extras that HRY recommends and asks which ones to install. "all" and "settings" skip the question.
-    # Returns the picked Plugins, and whether to install the Renderer and the base Settings.
+    # Returns the picked Plugins and Tools, and whether to install the Renderer and the base Settings.
     function Select-RecommendedExtra([string]$Text) {
         if ($Text -notin '', 'all', 'settings') { throw "Unknown: $Text. Use -RecommendedExtras, or add `"all`" or `"settings`" to skip the question." }
-        $number = @{ all = 1; settings = 5 }[$Text]
-        $list = @(if ($number -ne 5) { Get-CurrentPlugin | Where-Object { $_.Recommended -eq $true } })
-        if ($number -ne 5) {
+        $number = @{ all = 1; settings = 6 }[$Text]
+        $list = @(if ($number -ne 6) { Get-CurrentPlugin | Where-Object { $_.Recommended -eq $true } })
+        $included = @($TOOL_LIST | Where-Object { $_.InExtras })
+        $separate = @($TOOL_LIST | Where-Object { -not $_.InExtras } | ForEach-Object { $_.Name }) -join ', '
+        if ($number -ne 6) {
             if (-not $list) { throw (Get-Text 'The list of plugins has no recommended ones.') }
             $installed = @(Get-Extra | ForEach-Object { $_.Name })
             Write-Log ''
             Write-Log (Get-Text 'HRY''s recommended extras, tested with Archolos. They are not from the game''s authors, and the game runs without them too.')
-            foreach ($item in $list + $RENDERERS[0]) {
+            foreach ($item in $list + $included + $RENDERERS[0]) {
                 Write-Host ('   {0,-22}{1}{2}' -f $item.Name, $(if ($item.Name -in $installed) { "$(Get-Text '[installed]') " }), (Get-Text $item.About))
             }
             Write-Host ('   {0,-22}{1}' -f (Get-Text 'Base settings'), (Get-Text 'A safe starting point in 1920x1080. Replaces your settings, and you can change them in the game'))
         }
         if (-not $number) {
+            if ($separate) { Write-Host ''; Write-Hint (Get-Text 'HRY also recommends {0}, mostly for AMD graphics cards. It does not work on every PC, so it is not part of this. To install it,' $separate) 'Tools' }
             Write-Host ''
-            Write-Host "  1. $(Get-Text 'Everything: plugins, renderer and base settings')"
-            Write-Host "  2. $(Get-Text 'Plugins and renderer, without the base settings')"
+            Write-Host "  1. $(Get-Text 'Everything: plugins, {0}, renderer and base settings' ($included.Name -join ', '))"
+            Write-Host "  2. $(Get-Text 'Everything except the base settings')"
             Write-Host "  3. $(Get-Text 'Only the plugins')"
-            Write-Host "  4. $(Get-Text 'Only the renderer')"
-            Write-Host "  5. $(Get-Text 'Only the base settings')"
-            $number = Read-Choice (Get-Text 'Number, or Enter for nothing') 5
+            Write-Host "  4. $(Get-Text 'Only {0}' ($included.Name -join ', '))"
+            Write-Host "  5. $(Get-Text 'Only the renderer')"
+            Write-Host "  6. $(Get-Text 'Only the base settings')"
+            $number = Read-Choice (Get-Text 'Number, or Enter for nothing') 6
         }
-        Add-LogLine "Recommended extras picked: $(('nothing', 'everything', 'plugins and renderer', 'only the plugins', 'only the renderer', 'only the base settings')[$number])"
-        return [PSCustomObject]@{ Plugins = @(if ($number -in 1, 2, 3) { $list }); Renderer = $number -in 1, 2, 4; Settings = $number -in 1, 5 }
+        Add-LogLine "Recommended extras picked: $(('nothing', 'everything', 'everything except the base settings', 'only the plugins', 'only the tools', 'only the renderer', 'only the base settings')[$number])"
+        return [PSCustomObject]@{ Plugins = @(if ($number -in 1, 2, 3) { $list }); Tools = @(if ($number -in 1, 2, 4) { $included }); Renderer = $number -in 1, 2, 5; Settings = $number -in 1, 6 }
     }
 
+    # Installs the picked plugins. If one of them fails, it still installs the rest and returns the name of
+    # the failed one.
     function Install-Plugin($Picked) {
-        Write-Log (Get-Text 'Plugins run their own code inside the game. This script checks where they come from, not what they do.')
         $gameDlls = Get-GameDll
-        $failed = @()
         foreach ($plugin in $Picked) {
             try {
                 $name = $plugin.Name
-                if ($plugin.Repository) { Install-Tool $plugin; continue }
                 $file = Save-WebFile $plugin.Url "$name.vdf"
                 Assert-Vdf $file
                 $dlls = @(Read-VdfDll $file | ForEach-Object { $_.Name })
@@ -1169,27 +1329,101 @@ Examples:
             }
             catch {
                 Write-LogWarning $_.Exception.Message
-                $failed += $name
+                $name
             }
         }
-        if ($failed) { throw (Get-Text 'Not installed: {0}. See the reasons above.' ($failed -join ', ')) }
     }
 
-    # Installs the newest release of a tool. Its zip has the folders Data and System of the game.
-    function Install-Tool($Item) {
-        $release = Save-Release $Item
-        $items = @(Get-ChildItem -LiteralPath $release.Folder -Recurse -File -Force | ForEach-Object {
-                $path = $_.FullName.Substring($release.Folder.Length + 1)
-                [PSCustomObject]@{ Path = $path; Source = $_.FullName; Keep = $path -like '*.ini' }
-            })
-        # Something like a readme may be next to them, but no part of the tool
-        $files = @($items | Where-Object { $_.Path -match '^(Data|System)\\' })
-        if (-not $files -or ($items | Where-Object { $_ -notin $files -and $_.Path -match '\.(dll|vdf|ini)$' })) {
-            throw (Get-Text 'The latest release of {0} is packed in a way this script does not know, so it was not installed.' $Item.Name)
+    # Installs the picked tools. If one of them fails, it still installs the rest and
+    # returns the name of the failed one. After Save-Release, the files are in the folders Data and System.
+    function Install-Tool($Picked) {
+        foreach ($tool in $Picked) {
+            try {
+                $release = Save-Release $tool
+                $items = @(Get-ChildItem -LiteralPath $release.Folder -Recurse -File -Force | ForEach-Object {
+                        $path = $_.FullName.Substring($release.Folder.Length + 1)
+                        [PSCustomObject]@{ Path = $path; Source = $_.FullName; Keep = $path -like '*.ini' }
+                    })
+                # Something like a readme may be next to them, but no part of the tool
+                $files = @($items | Where-Object { $_.Path -match '^(Data|System)\\' })
+                if (-not $files -or ($tool.Files -and $files.Count -ne $tool.Files.Count) -or ($items | Where-Object { $_ -notin $files -and $_.Path -match '\.(dll|vdf|ini)$' })) {
+                    throw (Get-Text 'The latest release of {0} is packed in a way this script does not know, so it was not installed.' $tool.Name)
+                }
+                Show-RuntimeWarning $tool.Name $files.Source
+                if (Test-ExtraCurrent $tool.Name $files) { Write-Log (Get-Text '{0} is already installed and up to date' $tool.Name); continue }
+                # Other programs use these names too. ReShade, for example, also comes as a dxgi.dll
+                $extras = @(Get-Extra)
+                $replaced = @($files | Where-Object { -not $_.Keep -and $_.Path -notin $extras.Files.Path -and (Test-Path -LiteralPath (Join-Path $GAME_DIR $_.Path)) })
+                if ($replaced) { Write-LogWarning (Get-Text 'These files were there already and are replaced: {0}. The old ones go to the backup folder and come back if you uninstall {1}.' ($replaced.Path -join ', ') $tool.Name) }
+                Install-Extra -Name $tool.Name -Source $release.Page -Version $release.Tag -Items $files
+                if ($tool.NeedsRenderer -and -not $WhatIfPreference) { Write-Hint (Get-Text 'To remove {0} again if the game does not start or looks wrong,' $tool.Name) "Uninstall $($tool.Name)" }
+            }
+            catch {
+                Write-LogWarning $_.Exception.Message
+                $tool.Name
+            }
         }
-        Show-RuntimeWarning $Item.Name $files.Source
-        if (Test-ExtraCurrent $Item.Name $files) { Write-Log (Get-Text '{0} is already installed and up to date' $Item.Name) }
-        else { Install-Extra -Name $Item.Name -Source $release.Page -Version $release.Tag -Items $files }
+    }
+
+    # ---- Settings files that can't be changed ----
+
+    # Returns why a settings file can't be changed: ReadOnly, NoAccess or InUse. Nothing if it can. The file has to
+    # exist. It is only opened for writing, so its content and its date stay as they are.
+    function Get-WriteProblem([string]$RelativePath) {
+        $path = Join-Path $GAME_DIR $RelativePath
+        try {
+            if ((Get-Item -LiteralPath $path -Force).IsReadOnly) { return 'ReadOnly' }
+            [IO.File]::Open($path, 'Open', 'Write', 'ReadWrite').Dispose()
+        }
+        catch [UnauthorizedAccessException] { return 'NoAccess' }
+        catch { return 'InUse' }
+    }
+
+    # How to get write access, for the player to do. Steam gives it to all users of the PC too.
+    function Get-AccessText { return Get-Text 'To allow it: right-click the folder {0} > Properties > Security > Edit > Users > Modify > Allow' $GAME_DIR }
+
+    # Names the files that are read-only. With Ask, offers to turn that off. Some players have set it on purpose, so
+    # Enter means no.
+    function Unlock-SettingsFile([string[]]$Paths, [switch]$Ask) {
+        $locked = @($Paths | Where-Object { (Get-WriteProblem $_) -eq 'ReadOnly' })
+        if (-not $locked) { return }
+        Write-LogWarning (Get-Text 'Read-only: {0}. If changes such as the resolution do not stay, this is the reason.' ($locked -join ', '))
+        if (-not $Ask -or -not (Read-YesNo (Get-Text 'Turn read-only off, so that changes stay? If you did this yourself to protect your settings, press Enter.'))) { return }
+        foreach ($path in $locked) {
+            try {
+                (Get-Item -LiteralPath (Join-Path $GAME_DIR $path) -Force).IsReadOnly = $false
+                Write-Log (Get-Text 'Read-only is off now: {0}' $path) -ForegroundColor Green
+            }
+            catch { Write-LogWarning (Get-Text 'Could not turn read-only off for {0}: {1}' $path $_.Exception.GetBaseException().Message) }
+        }
+    }
+
+    # For the check: says if the game can't save the player's settings. The file of the renderer only counts if there
+    # is one that uses it. A file that is open in another program is no problem by itself, so it is only in the log.
+    function Show-SettingsWarning {
+        $paths = @($BASE_CONFIGS.Path | Where-Object { (Test-Path -LiteralPath (Join-Path $GAME_DIR $_)) -and ($_ -notlike '*\GD3D11\*' -or (Test-Dx11Renderer)) })
+        Unlock-SettingsFile $paths -Ask:$MENU
+        $denied = @($paths | Where-Object { (Get-WriteProblem $_) -eq 'NoAccess' })
+        if ($denied) {
+            Write-LogWarning (Get-Text 'No write access: {0}. If changes such as the resolution do not stay, this is the reason.' ($denied -join ', '))
+            Write-Log (Get-AccessText)
+        }
+        foreach ($path in $paths) {
+            $problem = Get-WriteProblem $path
+            Add-LogLine "Settings file ${path}: $(if ($problem) { $problem } else { 'can be changed' })"
+        }
+    }
+
+    # Before the script changes these files: stops if one of them can't be changed, so that it changes none.
+    function Assert-SettingsFile([string[]]$Paths) {
+        Unlock-SettingsFile $Paths -Ask:(-not $WhatIfPreference)
+        foreach ($path in $Paths) {
+            switch (Get-WriteProblem $path) {
+                'ReadOnly' { throw (Get-Text '{0} is read-only. Turn that off in the properties of the file and try again. Nothing was changed.' $path) }
+                'NoAccess' { throw (Get-Text 'No write access: {0}. Your settings stay as they are. {1}' $path (Get-AccessText)) }
+                'InUse' { throw (Get-Text '{0} is in use by another program. Close that program and try again. Your settings stay as they are.' $path) }
+            }
+        }
     }
 
     # ---- HRY's settings: for plugins, and the base settings ----
@@ -1235,7 +1469,7 @@ Examples:
         $encoding = [Text.Encoding]::GetEncoding(1250)    # the one of the game. It keeps every byte
         $text = if (Test-Path -LiteralPath $path) { $encoding.GetString([IO.File]::ReadAllBytes($path)) }
         if ("$text" -notmatch '(?m)^\s*\[GAME\]') { throw (Get-Text 'System\Gothic.ini is missing or damaged. To get it back: {0}' (Get-VerifyText)) }
-        if ((Get-Item -LiteralPath $path -Force).IsReadOnly) { throw (Get-Text '{0} is read-only. Turn that off in the properties of the file and try again. Nothing was changed.' 'System\Gothic.ini') }
+        Assert-SettingsFile 'System\Gothic.ini'
 
         if (-not $Offer) {
             $installed = @(Get-ConfigurablePlugin)
@@ -1306,18 +1540,19 @@ Examples:
         Write-Log (Get-Text 'System\Gothic.ini now has HRY''s settings for: {0}' $done) -ForegroundColor Green
     }
 
-    # Downloads one of HRY's base settings files and returns its text, with the values for the language of the game.
-    function Get-BaseConfig($Config, $Variants) {
+    # Downloads one of HRY's base settings files and returns its text.
+    function Get-BaseConfig($Config) {
         $text = [Text.Encoding]::UTF8.GetString([IO.File]::ReadAllBytes((Save-WebFile "$CONFIG_URL$($Config.File)" $Config.File)))
         if ($text -notmatch "(?m)^\[$($Config.Section)\]" -or $text -match '[^\x20-\x7e\r\n\t]') {
             throw (Get-Text 'The settings for {0} on the website are damaged. Nothing was changed.' $Config.Path)
         }
-        $lines = [regex]::Split($text, '(?<=\n)')
-        $code = (Get-GameLanguage $GAME_DIR).Id
-        if (-not $code -or -not $Variants.variants.$code) { $code = $Variants.default }
-        $key = $Config.File -replace '^archolos/'    # the variants name the files without this folder
-        # Each one is a section with its settings
-        foreach ($section in $Variants.variants.$code.ini.$key.PSObject.Properties) {
+        return $text
+    }
+
+    # Returns this text with other values. Ini has them as in $VARIANT_FILE: sections with their settings.
+    function Edit-BaseConfig([string]$Text, $Ini) {
+        $lines = [regex]::Split($Text, '(?<=\n)')
+        foreach ($section in $Ini.PSObject.Properties) {
             foreach ($setting in (Read-IniSection $lines $section.Name | Where-Object { $_.Name -and $null -ne $section.Value.($_.Name) })) {
                 $lines[$setting.Line] = "$($setting.Name)=$($section.Value.($setting.Name))`r`n"
             }
@@ -1326,40 +1561,62 @@ Examples:
     }
 
     # Puts HRY's base settings in place of the player's files, after a question. Returns whether they are there now.
+    # They exist once for each language of this script. The player picks one, and the language of the game is first.
     # WithRenderer: the renderer's file too, although it may not be installed yet. RendererOnly: only that file,
-    # as an offer right after the installation of a renderer.
+    # as an offer right after the installation of a renderer. It is the same for all languages.
     function Install-BaseConfig([switch]$WithRenderer, [switch]$RendererOnly) {
-        $WithRenderer = $WithRenderer -or $RendererOnly -or (Test-Path -LiteralPath (Join-Path $GAME_DIR 'System\ddraw.dll'))
+        $WithRenderer = $WithRenderer -or $RendererOnly -or (Test-Dx11Renderer)
         $configs = @($BASE_CONFIGS | Where-Object { if ($_.Path -like '*\GD3D11\*') { $WithRenderer } else { -not $RendererOnly } })
         # Load and compare all of them before the first change
+        $languages = @($SCRIPT_LANGUAGES[0])
         if (-not $RendererOnly) {
             $json = [IO.File]::ReadAllText((Save-WebFile "$CONFIG_URL$VARIANT_FILE" $VARIANT_FILE))
-            $variants = try { $json | ConvertFrom-Json } catch { }    # the next line says that it is damaged
-            if (-not $variants.variants.($variants.default)) { throw (Get-Text 'The settings for {0} on the website are damaged. Nothing was changed.' $VARIANT_FILE) }
+            $variants = try { $json | ConvertFrom-Json } catch { }    # the next lines say that it is damaged
+            $languages = @($SCRIPT_LANGUAGES | Where-Object { $variants.variants.($_.Id) })
+            $ofGame = Get-GameLanguage $GAME_DIR
+            $first = $languages | Where-Object { $_.Id -eq $(if ($ofGame.Id -in $languages.Id) { $ofGame.Id } else { $variants.default }) }
+            if (-not $first) { throw (Get-Text 'The settings for {0} on the website are damaged. Nothing was changed.' $VARIANT_FILE) }
+            $languages = @($first) + @($languages | Where-Object { $_.Id -ne $first.Id })
         }
-        $new = @(foreach ($config in $configs) {
-                $text = Get-BaseConfig $config $variants
-                $path = Join-Path $GAME_DIR $config.Path
-                $exists = Test-Path -LiteralPath $path
-                if ($exists -and [IO.File]::ReadAllText($path) -ceq $text) { Write-Log (Get-Text '{0} already has HRY''s settings' $config.Path); continue }
-                if ($exists -and (Get-Item -LiteralPath $path -Force).IsReadOnly) { throw (Get-Text '{0} is read-only. Turn that off in the properties of the file and try again. Nothing was changed.' $config.Path) }
-                [PSCustomObject]@{ Path = $config.Path; Text = $text; Exists = $exists }
+        $texts = @{}
+        foreach ($config in $configs) { $texts[$config.Path] = Get-BaseConfig $config }
+        $choices = @(foreach ($lang in $languages) {
+                $files = @(foreach ($config in $configs) {
+                        $path = Join-Path $GAME_DIR $config.Path
+                        $exists = Test-Path -LiteralPath $path
+                        $key = $config.File -replace '^archolos/'    # $VARIANT_FILE names the files without this folder
+                        $text = Edit-BaseConfig $texts[$config.Path] $variants.variants.($lang.Id).ini.$key
+                        [PSCustomObject]@{ Path = $config.Path; Text = $text; Exists = $exists; IsThere = $exists -and [IO.File]::ReadAllText($path) -ceq $text }
+                    })
+                [PSCustomObject]@{ Language = $lang; Files = $files; IsThere = -not ($files | Where-Object { -not $_.IsThere }) }
             })
-        if (-not $new) { return $true }
 
+        $picked = $choices[0]
         if ($WhatIfPreference) { }
         elseif (-not $RendererOnly) {
             Write-Log ''
-            Write-Log (Get-Text 'HRY''s base settings replace {0}. The resolution is then 1920x1080.' ($new.Path -join ', '))
+            Write-Log (Get-Text 'HRY''s base settings replace {0}. The resolution is then 1920x1080.' ($configs.Path -join ', '))
             Write-Log (Get-Text 'All your settings in these files are reset, also keys, volume and plugins. You can change them again in the game. Your old files go to the backup folder.')
-            if (-not (Read-YesNo (Get-Text 'Put in HRY''s base settings now?'))) { Write-Log (Get-Text 'Your settings stay as they are.'); return $false }
+            Write-Log (Get-Text 'There is one version for each of these languages. They differ in the settings for the language and the keyboard.')
+            for ($i = 0; $i -lt $choices.Count; $i++) {
+                $id = $choices[$i].Language.Id
+                $note = if ($id -eq $ofGame.Id) { Get-Text 'recommended, because your game is in this language' } elseif ($id -eq $variants.default) { Get-Text 'for all other languages' }
+                Write-Host "  $($i + 1). $($choices[$i].Language.OwnName)$(if ($note) { " ($note)" })$(if ($choices[$i].IsThere) { " $(Get-Text '[installed]')" })"
+            }
+            $number = Read-Choice (Get-Text 'Number of the version to put in now, or Enter to keep your settings') $choices.Count
+            Add-LogLine "Base settings picked: $(if ($number) { $choices[$number - 1].Language.Name } else { 'none' })"
+            if (-not $number) { Write-Log (Get-Text 'Your settings stay as they are.'); return $false }
+            $picked = $choices[$number - 1]
         }
-        elseif ($new.Exists) {
-            if (-not (Read-YesNo (Get-Text 'HRY also has settings for the renderer, with a resolution of 1920x1080. Replace your {0} with them? The old file goes to the backup folder.' $new.Path))) { return $false }
+        elseif ($picked.IsThere) { }    # said below, without a question
+        elseif ($picked.Files.Exists) {
+            if (-not (Read-YesNo (Get-Text 'HRY also has settings for the renderer, with a resolution of 1920x1080. Replace your {0} with them? The old file goes to the backup folder.' $picked.Files.Path))) { return $false }
         }
         elseif (-not (Read-YesNo (Get-Text 'HRY also has settings for the renderer, with a resolution of 1920x1080. You can change them in the game. Put them in now?') -DefaultYes)) { return $false }
 
-        foreach ($file in $new) {
+        Assert-SettingsFile @($picked.Files | Where-Object { $_.Exists -and -not $_.IsThere } | ForEach-Object { $_.Path })
+        foreach ($file in $picked.Files) {
+            if ($file.IsThere) { Write-Log (Get-Text '{0} already has HRY''s settings' $file.Path); continue }
             $path = Join-Path $GAME_DIR $file.Path
             if (-not $PSCmdlet.ShouldProcess($path, "Put in HRY's base settings")) { continue }
             if ($file.Exists) { Backup-GameIni $file.Path }
@@ -1374,6 +1631,10 @@ Examples:
 
     # Returns the renderer that this script has installed, or nothing.
     function Get-InstalledRenderer { Get-Extra | Where-Object { $_.Name -in $RENDERERS.Name } | Select-Object -First 1 }
+
+    # Whether there is a DirectX 11 renderer, also one that was not installed by this script. All of them have
+    # this folder. A renderer without DirectX 11 has the same $RENDERER_FILE, but not the folder.
+    function Test-Dx11Renderer { (Test-Path -LiteralPath (Join-Path $GAME_DIR $RENDERER_FILE)) -and (Test-Path -LiteralPath (Join-Path $GAME_DIR 'System\GD3D11\Bin')) }
 
     # Returns the renderer with this name. "GD3D11-" can be left out. No name or "none" means the first one.
     function Resolve-Renderer([string]$Word) {
@@ -1401,6 +1662,7 @@ Examples:
         for ($i = 0; $i -lt $RENDERERS.Count; $i++) {
             if ($i -eq 0) { Write-Host "`n$(Get-Text 'RECOMMENDED by HRY, tested with Archolos:')" -ForegroundColor Green }
             if ($i -eq 1) { Write-Host "`n$(Get-Text 'OTHER RENDERERS, not tested by HRY:')" -ForegroundColor Yellow }
+            if ($RENDERERS[$i].NotDx11) { Write-Host "`n$(Get-Text 'IF NO DIRECTX 11 RENDERER WORKS, HRY recommends:')" -ForegroundColor Yellow }
             $mark = if ($RENDERERS[$i].Name -eq $installed) { "$(Get-Text '[installed]') " }
             Write-Host ('{0,3}. {1,-24}{2}{3}' -f ($i + 1), $RENDERERS[$i].Name, $mark, (Get-Text $RENDERERS[$i].About))
         }
@@ -1411,23 +1673,29 @@ Examples:
         return $RENDERERS[$number - 1]
     }
 
-    # Downloads and unpacks the newest release of a renderer or tool. Returns its Tag, Page and Folder.
+    # Downloads and unpacks the newest release of a renderer or tool, or the one with its Tag. Returns its Tag,
+    # Page and Folder.
     function Save-Release($Item) {
-        $url = "$GITHUB_API_URL$($Item.Repository)/releases?per_page=10"
-        function Get-ReleaseZip($Release) { $Release.assets | Where-Object { $_.name -like '*.zip' -and $_.name -notmatch $SKIPPED_ZIPS } }
+        $url = "$GITHUB_API_URL$($Item.Repository)/releases$(if ($Item.Tag) { "/tags/$($Item.Tag)" } else { '?per_page=10' })"
+        function Get-ReleaseFile($Release) {
+            $Release.assets | Where-Object { if ($Item.Archive) { $_.name -match $Item.Archive } else { $_.name -like '*.zip' -and $_.name -notmatch $SKIPPED_ZIPS } }
+        }
         try { $list = Read-WebText $url | ConvertFrom-Json }
         catch { throw (Get-Text 'Could not look up the latest release of {0}: {1}' $Item.Name $_.Exception.Message) }
         # A new release has no files until GitHub has built them
-        $release = $list | Where-Object { Get-ReleaseZip $_ } | Sort-Object published_at -Descending | Select-Object -First 1
-        $zips = @(Get-ReleaseZip $release)
-        if ($zips.Count -ne 1) { throw (Get-Text 'The latest release of {0} has {1} zip files. This script expects one.' $Item.Name $zips.Count) }
-        if ($zips[0].digest -notmatch '^sha256:([0-9a-f]{64})$') { throw (Get-Text 'GitHub has no checksum for the latest release of {0}, so it was not downloaded.' $Item.Name) }
-        $sha256 = $Matches[1]
+        $release = $list | Where-Object { Get-ReleaseFile $_ } | Sort-Object published_at -Descending | Select-Object -First 1
+        $archives = @(Get-ReleaseFile $release)
+        if ($archives.Count -ne 1) { throw (Get-Text 'The latest release of {0} has {1} archives. This script expects one.' $Item.Name $archives.Count) }
+        $sha256 = $Item.Sha256
+        if (-not $sha256) {
+            if ($archives[0].digest -notmatch '^sha256:([0-9a-f]{64})$') { throw (Get-Text 'GitHub has no checksum for the latest release of {0}, so it was not downloaded.' $Item.Name) }
+            $sha256 = $Matches[1]
+        }
         $tag = $release.tag_name -replace '[^\w.-]', '_'
-        Write-Log (Get-Text '{0} {1}, released {2}. Downloading {3} MB. Details: {4}' $Item.Name $tag ($release.published_at -replace 'T.*') ([Math]::Ceiling($zips[0].size / 1MB)) $release.html_url)
-        $file = Save-WebFile $zips[0].browser_download_url "$($Item.Name).zip" $sha256
+        Write-Log (Get-Text '{0} {1}, released {2}. Downloading {3} MB. Details: {4}' $Item.Name $tag ($release.published_at -replace 'T.*') ([Math]::Ceiling($archives[0].size / 1MB)) $release.html_url)
+        $file = Save-WebFile $archives[0].browser_download_url "$($Item.Name).archive" $sha256
         $folder = Join-Path $DOWNLOAD_DIR $Item.Name
-        Expand-ZipFile $file $folder
+        if ($Item.Files) { Expand-TarFile $file "$folder\System" $Item.Files } else { Expand-ZipFile $file $folder }
         return [PSCustomObject]@{ Tag = $tag; Page = $release.html_url; Folder = $folder }
     }
 
@@ -1451,19 +1719,44 @@ Examples:
         finally { $zip.Dispose() }
     }
 
+    # Takes only the files with these names out of a .tar.gz. In it, every file comes after a header of 512
+    # bytes, with the path at 0, the size at 124 as an octal number and the type at 156. The files are filled up
+    # to full blocks of 512 bytes. No path from the archive is used for writing.
+    function Expand-TarFile([string]$TarPath, [string]$Folder, [string[]]$Names) {
+        [void][IO.Directory]::CreateDirectory($Folder)
+        $reader = New-Object IO.BinaryReader(New-Object IO.Compression.GZipStream([IO.File]::OpenRead($TarPath), [IO.Compression.CompressionMode]::Decompress))
+        try {
+            while ($true) {
+                $header = $reader.ReadBytes(512)
+                if ($header.Length -lt 512 -or $header[0] -eq 0) { return }    # empty blocks are the end
+                $text = [Text.Encoding]::GetEncoding(28591).GetString($header)
+                $path = $text.Substring(0, 100).Split([char]0)[0]
+                $octal = $text.Substring(124, 12).Trim(" `0")
+                if ($octal -notmatch '^[0-7]{1,11}\z') { throw 'The archive is damaged.' }
+                $size = [int][Convert]::ToInt64($octal, 8)
+                $data = $reader.ReadBytes($size)
+                if ($data.Length -ne $size) { throw 'The archive is too short.' }
+                [void]$reader.ReadBytes((512 - $size % 512) % 512)
+                $name = $Names | Where-Object { $path.EndsWith("/$_", [StringComparison]::Ordinal) }
+                if ($name -and $header[156] -in 0, 48) { [IO.File]::WriteAllBytes((Join-Path $Folder ([IO.Path]::GetFileName($name))), $data) }
+            }
+        }
+        finally { $reader.Dispose() }
+    }
+
     # Sorts the files of the unpacked zip. System: items for Install-Extra. Optional: the same for each
     # optional plugin, by name. About: the text file that describes these plugins, if there is one.
     # There are two kinds of zip: with the content of System, or with System and folders next to it. Both may
     # have everything in one more folder.
-    function Get-RendererContent([string]$Folder, [string]$Name) {
+    function Get-RendererContent([string]$Folder, $Item) {
         $files = @(Get-ChildItem -LiteralPath $Folder -Recurse -File -Force | ForEach-Object { $_.FullName.Substring($Folder.Length + 1) })
         function Test-Folder([string]$Path) { [bool]($files | Where-Object { $_.StartsWith($Path, [StringComparison]::OrdinalIgnoreCase) } | Select-Object -First 1) }
-        # The folder with the loader and GD3D11 next to it is what goes into System
+        # The folder with the loader, and GD3D11 next to it, is what goes into System
         $system = $files | Where-Object { $_ -match '(^|\\)ddraw\.dll$' } | ForEach-Object { $_.Substring(0, $_.Length - 'ddraw.dll'.Length) } |
-            Where-Object { Test-Folder "${_}GD3D11\" } | Sort-Object Length | Select-Object -First 1
+            Where-Object { $Item.NotDx11 -or (Test-Folder "${_}GD3D11\") } | Sort-Object Length | Select-Object -First 1
         $root = $system -replace '(?<=^|\\)system\\$'
         if ($null -eq $system -or ($system -eq $root -and ((Test-Folder "${root}Data\") -or (Test-Folder "${root}System\")))) {
-            throw (Get-Text 'The latest release of {0} is packed in a way this script does not know. Nothing was changed. To install it by hand, use -Renderer -UnpackTo <folder>.' $Name)
+            throw (Get-Text 'The latest release of {0} is packed in a way this script does not know. Nothing was changed. To install it by hand, use -Renderer -UnpackTo <folder>.' $Item.Name)
         }
 
         $content = [PSCustomObject]@{ System = @(); Optional = @{}; About = '' }
@@ -1513,7 +1806,7 @@ Examples:
     # the list of the game's own files is there, and for the installed version.
     function Install-Renderer($Item, [string]$Names, [switch]$HasList) {
         $release = Save-Release $Item
-        $content = Get-RendererContent $release.Folder $Item.Name
+        $content = Get-RendererContent $release.Folder $Item
         $optional = @($content.Optional.Keys | Sort-Object)
         $recorded = @(Get-Extra | ForEach-Object { $_.Name })
         $old = Get-InstalledRenderer | Where-Object { $_.Name -ne $Item.Name }
@@ -1545,7 +1838,7 @@ Examples:
         # Only with a list, because one of the game's own files is in this folder too
         $expected = @(if ($HasList) { Read-ListFile $LIST_FILE })
         $folder = Join-Path $GAME_DIR 'System\GD3D11'
-        $others = @(if ($HasList -and $Item.Name -notin $recorded -and (Test-Path -LiteralPath $folder)) {
+        $others = @(if ($HasList -and -not $Item.NotDx11 -and $Item.Name -notin $recorded -and (Test-Path -LiteralPath $folder)) {
                 $keep = $expected + $content.System.Path + 'System\GD3D11\UserSettings.ini' + @($old.Files.Path)
                 Get-ChildItem -LiteralPath $folder -Recurse -File -Force |
                     ForEach-Object { $_.FullName.Substring($GAME_DIR.Length + 1) } | Where-Object { $_ -notin $keep }
@@ -1578,9 +1871,13 @@ Examples:
         if ($old -and -not $WhatIfPreference) {
             Write-Log (Get-Text 'Uninstalled {0}' $old.Name) -ForegroundColor Green
             $settings = 'System\GD3D11\UserSettings.ini'
-            if (Test-Path -LiteralPath (Join-Path $GAME_DIR $settings)) { Write-Log (Get-Text 'Your settings from the other renderer are still in {0}. If the graphics look wrong, delete that file.' $settings) }
+            if ($Item.Name -in $DX11_RENDERERS -and $old.Name -in $DX11_RENDERERS -and (Test-Path -LiteralPath (Join-Path $GAME_DIR $settings))) { Write-Log (Get-Text 'Your settings from the other renderer are still in {0}. If the graphics look wrong, delete that file.' $settings) }
             $left = @(Get-Extra | Where-Object { $_.Source -eq $old.Source } | ForEach-Object { $_.Name }) -join ', '
             if ($left) { Write-Hint (Get-Text 'Optional plugins that came with {0} are still installed: {1}. To remove them,' $old.Name $left) "Uninstall $left" }
+        }
+        if ($Item.NotDx11 -and -not $WhatIfPreference) {
+            Write-Log (Get-Text 'When you start the game, a window opens where you choose how it runs. HRY recommends DirectX12 there. Set the resolution in System\Gothic.ini, because the screen can stay black if you change it in the game.')
+            Show-UselessTool
         }
         $rest = @($optional | Where-Object { $_ -notin $picked })
         if ($rest -and -not $RENDERER_PLUGINS -and -not $RECOMMENDED_EXTRAS) { Write-Hint (Get-Text 'Optional plugins were left out: {0}. To choose from them,' ($rest -join ', ')) 'RendererPlugins' }
@@ -1786,12 +2083,13 @@ Examples:
 
         Write-Log ''
         Write-Log (Get-Text '6. Make sure that the game supports your language.')
-        if ($gog) { Show-GogLanguage; return }
+        if ($gog) { Show-GogLanguage; Show-DepWarning -InSteps; return }
         $state = Get-LanguageState
         if ($state.HasFiles) { Write-Good (Get-Text 'Steam is set to {0}, and the game has files for it.' $state.Name) }
         elseif ($state) { Write-Bad (Get-Text 'Steam is set to {0}, but the {1} has no files for it.' $state.Name $state.Branch) }
         Write-Hint (Get-Text '   For the languages on each Steam branch, and how to switch,') 'Language'
         if (-not $installed) { Write-Log (Get-Text '   For the GOG version, see the news channel on the authors'' server.') }
+        Show-DepWarning -InSteps
     }
 
     # Step 3. The user picks what to exclude: the folder, only the program files, or nothing. Installed says
@@ -1844,9 +2142,9 @@ Examples:
         if (-not $active) { return }
         Write-Log ''
         Write-Log (Get-Text '   1. The whole game folder, as the authors ask: {0}' $folder)
-        Write-Log (Get-Text '      Windows Defender then checks nothing in it, also not the plugins you download.')
+        Write-Log (Get-Text '      Windows Defender then checks and blocks nothing in it, also not other Union plugins and renderers you add.')
         Write-Log (Get-Text '   2. Only the program files of the game: Gothic2.exe, KmLib.dll and the plugins that come with it.')
-        Write-Log (Get-Text '      Windows Defender still checks everything else.')
+        Write-Log (Get-Text '      Windows Defender still checks everything else, also other Union plugins and renderers you add.')
         Write-Log (Get-Text '   To undo this, or to do it yourself: {0}' $byHand)
         if (-not (Get-Command Add-MpPreference -ErrorAction SilentlyContinue)) { return }
         $number = Read-Choice (Get-Text '   What do you want to exclude, 1 or 2? Windows will ask for permission. Enter = nothing') 2
@@ -1942,6 +2240,122 @@ Examples:
     function Get-SmartAppControl {
         $state = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\CI\Policy' -ErrorAction SilentlyContinue).VerifiedAndReputablePolicyState
         if ($null -ne $state) { return @{ 0 = 'Off'; 1 = 'On'; 2 = 'Evaluation' }[[int]$state] }
+    }
+
+    # ---- DEP and High DPI ----
+
+    # Returns the words that Windows has for a program in its compatibility settings. Hive is CurrentUser or
+    # LocalMachine. It leaves out the part for 32-bit programs, because Windows itself may not look there.
+    function Get-CompatWord([string]$Exe, [string]$Hive) {
+        $key = [Microsoft.Win32.RegistryKey]::OpenBaseKey($Hive, 'Registry64').OpenSubKey($COMPAT_KEY)
+        if (-not $key) { return }
+        "$($key.GetValue($Exe))" -split '\s+' | Where-Object { $_ }
+        $key.Dispose()
+    }
+
+    # Adds words to the compatibility settings of this Windows user, or takes them out. All others stay.
+    function Set-CompatWord([string]$Exe, [string[]]$Add, [string[]]$Remove) {
+        $old = @(Get-CompatWord $Exe 'CurrentUser')
+        $words = @(if ($old) { $old | Where-Object { $_ -notin $Remove } } else { '~' }) + @($Add | Where-Object { $_ })    # Windows starts with ~ too
+        if (-not $PSCmdlet.ShouldProcess($Exe, "Set the compatibility settings to `"$words`"")) { return }
+        $key = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey($COMPAT_KEY)
+        if ($words | Where-Object { $_ -ne '~' }) { $key.SetValue($Exe, "$words") } else { $key.DeleteValue($Exe, $false) }
+        $key.Dispose()
+        Add-LogLine "Compatibility settings of $Exe, before: `"$old`", now: `"$(Get-CompatWord $Exe 'CurrentUser')`""
+        Write-Log (Get-Text '   Done. It counts from the next start of the game.') -ForegroundColor Green
+    }
+
+    # Returns whether Windows runs a program with DEP: Off, or if not, what can turn it off: Setting (the
+    # compatibility settings), Protection (only the exploit protection of Windows, because the program asks for DEP),
+    # or Nothing. By default (OptIn), only programs that ask for DEP have it, and a test on Windows 11 has shown
+    # that the compatibility settings do not change that. They count for OptOut. This runs in every check, so it
+    # has to be fast: Get-CimInstance knows the policy too, but takes 0.1 s.
+    function Get-DepState([string]$Exe) {
+        $startOptions = [Microsoft.Win32.Registry]::GetValue('HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control', 'SystemStartOptions', '')
+        $policy = if ($startOptions -match 'NOEXECUTE=(\w+)') { $Matches[1] } else { 'OptIn' }
+        if ($policy -eq 'AlwaysOff') { return 'Off' }
+        if ($policy -eq 'AlwaysOn') { return 'Nothing' }
+        $bytes = New-Object byte[] 4096    # the start of the program is enough
+        try {
+            $stream = [IO.File]::OpenRead($Exe)
+            try { [void]$stream.Read($bytes, 0, $bytes.Length) } finally { $stream.Dispose() }
+        }
+        catch { Write-ReadWarning $Exe $_ }    # an antivirus can block it
+        $header = [BitConverter]::ToInt32($bytes, 60)
+        $asks = $header -ge 0 -and $header + 96 -le $bytes.Length -and ([BitConverter]::ToUInt16($bytes, $header + 94) -band 0x100)
+        if (-not $asks -and ($policy -ne 'OptOut' -or $COMPAT_NO_DEP -in @(Get-CompatWord $Exe 'CurrentUser') + @(Get-CompatWord $Exe 'LocalMachine'))) { return 'Off' }
+        $set = try { (Get-ProcessMitigation -Name ([IO.Path]::GetFileName($Exe)) -ErrorAction Stop).Dep.Enable } catch { }    # not in every Windows
+        if ("$set" -eq 'OFF') { return 'Off' }
+        return $(if ($asks) { 'Protection' } else { 'Setting' })
+    }
+
+    # Points to the menu item about DEP, if the game runs with it. If only the program asks for it, that is the same
+    # on every PC and the game works on most of them, so this is only shown in the steps.
+    function Show-DepWarning([switch]$InSteps) {
+        $exe = "$GAME_DIR\System\Gothic2.exe"
+        if (-not $GAME_DIR -or -not (Test-Path -LiteralPath $exe)) { return }
+        $state = Get-DepState $exe
+        if ($state -eq 'Off' -or ($state -eq 'Protection' -and -not $InSteps)) { return }
+        if ($InSteps) { Write-Log ''; Write-Log (Get-Text 'One more thing to try, which is not from the game''s authors:') }
+        Write-Hint (Get-Text 'Windows runs the game with DEP, a memory protection. If the game stops with "Access Violation",') 'Compatibility'
+    }
+
+    # Returns how much Windows enlarges everything on the main screen, in percent, or nothing if that is unknown.
+    # Windows tells PowerShell 5.1 the size of an enlarged screen (8) and the real one (118). The value in the
+    # registry (AppliedDPI) is not used, because it is old after a change until the next sign-in.
+    function Get-DisplayScale {
+        try {
+            $api = Add-Type -Namespace Archolos -Name Screen -PassThru -MemberDefinition @"
+                [DllImport("user32")] public static extern IntPtr GetDC(IntPtr window);
+                [DllImport("user32")] public static extern int ReleaseDC(IntPtr window, IntPtr dc);
+                [DllImport("gdi32")] public static extern int GetDeviceCaps(IntPtr dc, int index);
+"@
+            $dc = $api::GetDC([IntPtr]::Zero)
+            # The second one is for a program that does its own scaling, such as PowerShell ISE. It gets the real size (88: DPI)
+            $scale = [Math]::Max($api::GetDeviceCaps($dc, 118) / $api::GetDeviceCaps($dc, 8), $api::GetDeviceCaps($dc, 88) / 96)
+            [void]$api::ReleaseDC([IntPtr]::Zero, $dc)
+            return [int]($scale * 100)
+        }
+        catch { Add-LogLine "The scaling of the screen is unknown: $($_.Exception.Message)" }
+    }
+
+    # Shows both settings for the game, and offers only what makes a difference on this PC.
+    function Show-Compatibility {
+        $exe = "$GAME_DIR\System\Gothic2.exe"
+        if (-not (Test-Path -LiteralPath $exe)) { throw (Get-Text '{0} is missing. To get it back: {1}' 'System\Gothic2.exe' (Get-VerifyText)) }
+        $mine = @(Get-CompatWord $exe 'CurrentUser')
+        $all = $mine + @(Get-CompatWord $exe 'LocalMachine')
+        $done = $false
+        Write-Log (Get-Text 'Two settings of Windows for Gothic2.exe. The installer of Union sets them too. They are not from the game''s authors, and you only need them if there is a problem.')
+
+        Write-Log ''
+        $state = Get-DepState $exe
+        if ($state -eq 'Off') { Write-Good (Get-Text 'DEP is off for the game. This memory protection can''t be the reason for a crash.') }
+        else {
+            Write-Bad (Get-Text 'DEP is on for the game. This memory protection can stop it with "Access Violation".')
+            if ($state -eq 'Setting') {
+                if ($WhatIfPreference -or (Read-YesNo (Get-Text '   Turn it off for Gothic2.exe? Only if the game crashes, because it is then less protected.'))) { Set-CompatWord $exe $COMPAT_NO_DEP; $done = $true }
+            }
+            elseif ($state -eq 'Protection') { Write-Log (Get-Text '   If the game crashes, turn it off: Windows Security > App & browser control > Exploit protection settings > Program settings > Add program to customize > Gothic2.exe > Data Execution Prevention (DEP) > Override system settings > Off') }
+            else { Write-Log (Get-Text '   Windows is set to use DEP for all programs without exceptions, so it can''t be turned off for the game alone.') }
+        }
+
+        Write-Log ''
+        $scale = Get-DisplayScale
+        if ($COMPAT_HIGH_DPI -in $all) { Write-Good (Get-Text 'High DPI is on, so Windows does not enlarge the game.') }
+        elseif ($all -match 'DPI') { Write-Log (Get-Text '   The scaling was chosen in the properties of Gothic2.exe. The script leaves that as it is.') }
+        elseif ($scale -eq 100) { Write-Good (Get-Text 'Windows does not enlarge anything on this screen, so the game does not need High DPI.') }
+        else {
+            if ($scale) { Write-Log (Get-Text '   Everything on this screen is enlarged to {0}%. Windows may do that with the game too, and then it is blurry or too big for the screen.' $scale) }
+            else { Write-Log (Get-Text '   If Windows enlarges the game, it is blurry or too big for the screen.') }
+            if ($WhatIfPreference -or (Read-YesNo (Get-Text '   Turn High DPI on for Gothic2.exe? You do not need it if the picture is fine.'))) { Set-CompatWord $exe $COMPAT_HIGH_DPI; $done = $true }
+        }
+
+        $words = @($mine | Where-Object { $_ -in $COMPAT_NO_DEP, $COMPAT_HIGH_DPI })
+        if ($words -and -not $done -and -not $WhatIfPreference) {
+            Write-Log ''
+            if (Read-YesNo (Get-Text '   Undo what is set for Gothic2.exe now ({0})?' ($words -join ', '))) { Set-CompatWord $exe -Remove $words }
+        }
     }
 
     # ---- Languages of the game ----
@@ -2185,7 +2599,8 @@ Examples:
                     $name = $null
                     $flags = [uint64]0
                     $sha1 = ''
-                    foreach ($f in (Read-ProtoField $bytes $entry.Start ($entry.Start + $entry.Length))) {
+                    # From field 6 on, there is one for each MB of the file. All of them would take a second.
+                    foreach ($f in (Read-ProtoField $bytes $entry.Start ($entry.Start + $entry.Length) -StopAt 6)) {
                         if ($f.Id -eq 1) { $name = [Text.Encoding]::UTF8.GetString($bytes, $f.Start, $f.Length) }
                         elseif ($f.Id -eq 3) { $flags = $f.Value }
                         elseif ($f.Id -eq 5 -and $f.Length -eq 20) { $sha1 = [BitConverter]::ToString($bytes, $f.Start, 20).Replace('-', '') }
@@ -2207,11 +2622,13 @@ Examples:
         return $files
     }
 
-    # Minimal protobuf reader: emits the fields found between Start and End.
-    function Read-ProtoField([byte[]]$Bytes, [int]$Start, [int]$End) {
+    # Minimal protobuf reader: emits the fields found between Start and End. With StopAt, only the ones before
+    # that number, because Steam writes them in order.
+    function Read-ProtoField([byte[]]$Bytes, [int]$Start, [int]$End, [int]$StopAt) {
         $p = $Start
         while ($p -lt $End) {
             $tag = Read-Varint $Bytes ([ref]$p)
+            if ($StopAt -and ($tag -shr 3) -ge $StopAt) { return }
             $field = [PSCustomObject]@{ Id = [int]($tag -shr 3); Value = [uint64]0; Start = 0; Length = 0 }
             switch ([int]($tag -band 7)) {
                 0 { $field.Value = Read-Varint $Bytes ([ref]$p) }
@@ -2333,18 +2750,23 @@ Examples:
 
     function Test-SystemZip([string]$Dir) { return $Dir -and (Test-Path -LiteralPath (Join-Path $Dir 'system.zip') -PathType Leaf) }
 
-    # If there is no system.zip, offers to make one. Only the game's own files go in, and only if they are
-    # the originals, so that a restore never brings a replaced file back.
+    # Names the game's own files in System that were replaced. If there are none and there is no system.zip, offers
+    # to make one. Only the game's own files go in, and only if they are the originals, so that a restore never
+    # brings a replaced file back.
     function Save-SystemDir {
-        if ((Test-SystemZip $GAME_DIR) -or $ASKED[$GAME_DIR]) { return }
         $files = @(Read-ListFile $LIST_FILE | Where-Object { $_ -like 'System\*' })
         $steam = Compare-SteamFile $files
-        # Without Steam's data nothing can be compared, and missing files have been reported already
-        if (-not $files -or ($files | Where-Object { $_ -notin $steam.Known -or -not (Test-Path -LiteralPath (Join-Path $GAME_DIR $_)) })) { return }
-        if ($steam.Replaced) {
-            Write-LogWarning (Get-Text 'These files are not the ones from Steam: {0}. To get the originals, run ''Verify integrity of game files'' in Steam. After that, the check offers to save the System folder.' ($steam.Replaced -join ', '))
-            return
+        # Missing files have been reported already
+        $gone = @($files | Where-Object { -not (Test-Path -LiteralPath (Join-Path $GAME_DIR $_)) })
+        $replaced = @($steam.Replaced | Where-Object { $_ -notin $gone }) -join ', '
+        if ($replaced -and (Test-SystemZip $GAME_DIR)) {
+            Write-LogWarning (Get-Text 'These files are not the ones from Steam: {0}. To get the originals, run ''Verify integrity of game files'' in Steam.' $replaced)
+            Write-Hint (Get-Text 'Or, to restore them from your system.zip,') 'RestoreSystem'
         }
+        elseif ($replaced) { Write-LogWarning (Get-Text 'These files are not the ones from Steam: {0}. To get the originals, run ''Verify integrity of game files'' in Steam. After that, the check offers to save the System folder.' $replaced) }
+        # Only offered if the player has chosen the check in the menu. A backup is not what somebody needs first
+        # whose game does not start. Without Steam's data nothing can be compared, so nothing is saved.
+        if ($replaced -or $gone -or -not $FROM_MENU -or -not $files -or (Test-SystemZip $GAME_DIR) -or $ASKED[$GAME_DIR] -or ($files | Where-Object { $_ -notin $steam.Known })) { return }
 
         $ASKED[$GAME_DIR] = $true
         Write-Log ''
@@ -2435,8 +2857,8 @@ Examples:
         $extras = @(Get-Extra)
         $extraFiles = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
         foreach ($file in $extras.Files) { if ($file) { [void]$extraFiles.Add($file.Path) } }
-        # The renderer keeps its settings here, and may add files while the game runs
-        if (Get-InstalledRenderer) { $ignoredPatterns += New-PatternList 'System\GD3D11\*' }
+        # A DirectX 11 renderer keeps its settings here, and may add files while the game runs
+        if ((Get-InstalledRenderer).Name -in $DX11_RENDERERS) { $ignoredPatterns += New-PatternList 'System\GD3D11\*' }
 
         $ignored = 0
         $missing = @()
@@ -2590,6 +3012,12 @@ Examples:
                 'GameDir' {
                     $path = "$(Read-Answer (Get-Text 'Full path of the game folder'))".Trim(' "''')
                     if (-not $path) { continue menu }
+                    # A wrong folder must not replace a good one. The path can be anything, also not a path at all
+                    $isGame = try { [bool]($GAME_MARKERS | Where-Object { Test-Path -LiteralPath (Join-Path $path $_) }) } catch { $false }
+                    if (-not $isGame) {
+                        Write-Host (Get-Text 'Archolos was not found in this folder: {0}. Nothing was changed.' $path) -ForegroundColor Yellow
+                        continue menu
+                    }
                     $folder = $path
                     $FILE_COUNT.Unexpected = 0
                     $choice = @{}
@@ -2623,6 +3051,7 @@ Examples:
         # These do one thing and end
         if ($STEPS) { Show-Step; return 0 }
         if ($LANGUAGE) { Show-LanguageAdvice $OPTION_WORDS; return 0 }
+        if ($COMPATIBILITY) { Show-Compatibility; return 0 }
         if ($UNPACK_TO) { Expand-Renderer (Resolve-Renderer $OPTION_WORDS); return 0 }
         # The second one warns if the list is not for the installed version
         if ($UPDATE_LIST) { Update-FileList; Confirm-FileList; return 0 }
@@ -2635,16 +3064,18 @@ Examples:
 
         # What to install. The player picks it before anything else happens
         $picked = @(if ($PLUGINS) { Select-Plugin $OPTION_WORDS })
+        $pickedTools = @(if ($TOOLS) { Select-Tool $OPTION_WORDS })
         $pickedRenderer = if ($RENDERER) { Select-Renderer $OPTION_WORDS }
         $withSettings = $false
         if ($RECOMMENDED_EXTRAS) {
             $choice = Select-RecommendedExtra $OPTION_WORDS
             $picked = $choice.Plugins
+            $pickedTools = $choice.Tools
             $pickedRenderer = if ($choice.Renderer) { Confirm-Renderer $RENDERERS[0] }
             $withSettings = $choice.Settings
         }
-        $install = $PLUGINS -or $RENDERER -or $RECOMMENDED_EXTRAS
-        if ($install -and -not $picked -and -not $pickedRenderer -and -not $withSettings) { Write-Log (Get-Text 'Nothing was installed.'); return 0 }
+        $install = $PLUGINS -or $TOOLS -or $RENDERER -or $RECOMMENDED_EXTRAS
+        if ($install -and -not $picked -and -not $pickedTools -and -not $pickedRenderer -and -not $withSettings) { Write-Log (Get-Text 'Nothing was installed.'); return 0 }
 
         $changes = $install -or $CLEANUP -or $RESTORE_SYSTEM -or $UNINSTALL
         if ($changes -and -not $WhatIfPreference) { Assert-GameClosed }
@@ -2654,9 +3085,11 @@ Examples:
         $state = Get-LanguageState
         if ($state -and -not $state.HasFiles) {
             Write-LogWarning (Get-Text 'Steam is set to {0}, but the {1} has no files for it.' $state.Name $state.Branch)
+            Write-Log (Get-Text 'If the game says that it can''t find GOTHIC.DAT, this can be the reason.')
             Write-Hint (Get-Text 'For the ways to fix this,') 'Language'
         }
         Show-RuntimeWarning 'game' (Get-SystemDll)
+        if (-not $changes) { Show-DepWarning; Show-SettingsWarning }
 
         # Only the check and the cleanup need the list. Without it, nothing is moved out of the game folder.
         $hasList = $true
@@ -2669,10 +3102,12 @@ Examples:
 
         if ($UNINSTALL) { Uninstall-Extra $UNINSTALL }
         if ($RESTORE_SYSTEM) { Restore-SystemDir }
-        $failed = $null
         $before = @(Get-Extra | ForEach-Object { $_.Name })
-        # The renderer does not need the plugins, so it is installed even if one of them failed
-        if ($picked) { try { Install-Plugin $picked } catch { if (-not $pickedRenderer) { throw }; $failed = $_ } }
+        # Plugins, tools and the renderer do not need each other, so a failed one does not stop the rest
+        if ($picked -or $pickedTools) { Write-Log (Get-Text 'Plugins and tools run their own code inside the game. This script checks where they come from, not what they do.') }
+        $failed = @(if ($picked) { Install-Plugin $picked }) + @(if ($pickedTools) { Install-Tool $pickedTools })
+        $notInstalled = if ($failed) { Get-Text 'Not installed: {0}. See the reasons above.' ($failed -join ', ') }
+        if ($failed -and -not $pickedRenderer) { throw $notInstalled }
         if ($pickedRenderer) { Install-Renderer $pickedRenderer $OPTION_WORDS -HasList:($hasList -and -not (Get-NewestListVersion)) }
 
         # The settings are for what was installed, also if one of the plugins failed. All of it works without them.
@@ -2680,7 +3115,7 @@ Examples:
         try {
             if ($withSettings) { $newSettings = Install-BaseConfig -WithRenderer:([bool]$pickedRenderer) }
             # For an update of the same renderer, there was the question already
-            elseif ($pickedRenderer -and -not $WhatIfPreference -and (Get-InstalledRenderer).Name -eq $pickedRenderer.Name -and
+            elseif ($pickedRenderer -and -not $pickedRenderer.NotDx11 -and -not $WhatIfPreference -and (Get-InstalledRenderer).Name -eq $pickedRenderer.Name -and
                 ($RECOMMENDED_EXTRAS -or $pickedRenderer.Name -notin $before)) { [void](Install-BaseConfig -RendererOnly) }
         }
         catch {
@@ -2693,7 +3128,7 @@ Examples:
             try { Install-PluginConfig ($withConfig -join ',') -Offer -NewFile:$newSettings }
             catch { Write-LogWarning (Get-Text 'HRY''s settings for the plugins were not added. {0}' $_.Exception.Message) }
         }
-        if ($failed) { throw $failed }
+        if ($failed) { throw $notInstalled }
 
         if (-not $hasList) { return $(if ($changes) { 0 } else { 2 }) }
         $clean = Test-GameFile -Move:$CLEANUP
@@ -2703,7 +3138,7 @@ Examples:
 
     if ($HELP -or ($UNKNOWN -match '^(--?|/)?(help|h|\?)$')) { Write-Host $HELP_TEXT; return 0 }
     # These options can have words after them. PowerShell has no option type for that, so they are in $UNKNOWN.
-    if ($LANGUAGE -or $RECOMMENDED_EXTRAS -or $PLUGINS -or $PLUGIN_CONFIG -or $RENDERER -or $RENDERER_PLUGINS) { $OPTION_WORDS = $UNKNOWN -join ' '; $UNKNOWN = $null }
+    if ($LANGUAGE -or $RECOMMENDED_EXTRAS -or $PLUGINS -or $PLUGIN_CONFIG -or $RENDERER -or $RENDERER_PLUGINS -or $TOOLS) { $OPTION_WORDS = $UNKNOWN -join ' '; $UNKNOWN = $null }
     if ($UNKNOWN) {
         Write-Host "ERROR: Unknown option: $($UNKNOWN -join ' '). Run with -Help to see the options." -ForegroundColor Red
         return 2
@@ -2725,7 +3160,7 @@ Examples:
         $LOG_FILE = $PSCmdlet.GetUnresolvedProviderPathFromPSPath($LOG_FILE)
         if ($UNPACK_TO) { $UNPACK_TO = $PSCmdlet.GetUnresolvedProviderPathFromPSPath($UNPACK_TO) }
 
-        $OPTIONS = @('UpdateList', 'Cleanup', 'RestoreSystem', 'Steps', 'RecommendedExtras', 'Language', 'Plugins', 'PluginConfig', 'Renderer', 'RendererPlugins', 'UnpackTo', 'Uninstall', 'WhatIfPreference' |
+        $OPTIONS = @('UpdateList', 'Cleanup', 'RestoreSystem', 'Steps', 'RecommendedExtras', 'Language', 'Plugins', 'PluginConfig', 'Renderer', 'RendererPlugins', 'Tools', 'Compatibility', 'UnpackTo', 'Uninstall', 'WhatIfPreference' |
                 Where-Object { Get-Variable $_ -ValueOnly } | ForEach-Object { '-' + $_.Replace('Preference', '') })
         if ($RENDERER_PLUGINS) { $RENDERER = $true }    # the same, with one more question
         Add-LogLine "=== Run started $($OPTIONS -join ' ')".TrimEnd()
@@ -2737,8 +3172,9 @@ Examples:
         if (($STEPS -or $LANGUAGE) -and $OPTIONS.Count -gt 1) { throw "Run $(if ($STEPS) { '-Steps' } else { '-Language' }) on its own." }
         if ($UPDATE_LIST -and $OPTIONS.Count -gt 1) { throw 'Run -UpdateList on its own.' }
         if ($PLUGIN_CONFIG -and ($OPTIONS | Where-Object { $_ -notin '-PluginConfig', '-WhatIf' })) { throw 'Run -PluginConfig on its own.' }
-        if ($PLUGINS -and $RENDERER) { throw 'Run -Plugins and -Renderer one after the other.' }
-        if ($RECOMMENDED_EXTRAS -and ($PLUGINS -or $RENDERER)) { throw 'Run -RecommendedExtras without -Plugins and -Renderer.' }
+        if ($COMPATIBILITY -and ($OPTIONS | Where-Object { $_ -notin '-Compatibility', '-WhatIf' })) { throw 'Run -Compatibility on its own.' }
+        if (@($PLUGINS, $RENDERER, $TOOLS | Where-Object { $_ }).Count -gt 1) { throw 'Run -Plugins, -Renderer and -Tools one after the other.' }
+        if ($RECOMMENDED_EXTRAS -and ($PLUGINS -or $RENDERER -or $TOOLS)) { throw 'Run -RecommendedExtras without -Plugins, -Renderer and -Tools.' }
         if ($UNPACK_TO -and (-not $RENDERER -or ($OPTIONS | Where-Object { $_ -notin '-Renderer', '-UnpackTo', '-WhatIf' }))) { throw 'Use -UnpackTo together with -Renderer, and without other options.' }
 
         # The steps and the languages are also useful before the game is installed

@@ -8,6 +8,7 @@ import { buildFiles, collectIniValues, defaultValues, resolveConfig } from "../.
 import { parseIni, splitSections, toBinaryString } from "../../docs/assets/javascripts/archolos_custom_config/ini.js";
 import { SETTINGS } from "../../docs/assets/javascripts/archolos_custom_config/settings.js";
 import {
+    EDITIONS,
     PLUGINS,
     SOURCE_FILES,
     SOURCE_ROOT,
@@ -23,7 +24,7 @@ const readSource = async path => toBinaryString(new Uint8Array(await readFile(ne
 const { variants, default: defaultVariant } = JSON.parse(await readFile(new URL(VARIANTS_FILE, SOURCE_ROOT), "utf8"));
 
 const build = (changes = {}, options = {}) =>
-    buildFiles(resolveConfig({ ...defaultValues(), ...changes }, { variant: variants.en, ...options }), { readSource });
+    buildFiles(resolveConfig({ ...defaultValues(), ...changes }, { edition: "addIn", variant: variants.en, ...options }), { readSource });
 
 /** Changed lines between a source file and a built file, as "old -> new". */
 async function changedLines(path, built) {
@@ -114,15 +115,44 @@ describe("default build (English)", async () => {
     it("only changes the formatting of defaults in gothic.ini", async () => {
         assert.deepEqual(await changedLines(GOTHIC, files.get(GOTHIC)), [
             "mouseSensitivity=0.5 -> mouseSensitivity=0.50",
-            "ZMAXFPS=61 -> zMaxFPS=61",
+            "ZMAXFPS=0 -> zMaxFPS=0",
             "zMouseRotationScale=2.0 -> zMouseRotationScale=2",
         ]);
     });
 
     it("leaves systempack.ini and UserSettings.ini unchanged", async () => {
-        assert.deepEqual(await changedLines(SYSTEMPACK, files.get(SYSTEMPACK)), []);
         assert.equal(files.get(SYSTEMPACK), await readSource(SYSTEMPACK));
-        assert.deepEqual(await changedLines(USER_SETTINGS, files.get(USER_SETTINGS)), []);
+        assert.equal(files.get(USER_SETTINGS), await readSource(USER_SETTINGS));
+    });
+});
+
+describe("game editions", () => {
+    it("Steam/GOG has no subfolders in ZENResources, otherwise the same files as Add-in/ModDB", async () => {
+        const steam = await build({}, { edition: "steamGog" });
+        assert.deepEqual([...steam.keys()].sort(), [
+            "system/GD3D11/UserSettings.ini",
+            "system/GD3D11/ZENResources/ARCHOLOS_ENDGAME.INI",
+            "system/GD3D11/ZENResources/ARCHOLOS_MAINLAND.INI",
+            "system/GD3D11/ZENResources/ARCHOLOS_SEWERS.INI",
+            "system/GD3D11/ZENResources/ARCHOLOS_SILVERMINE.INI",
+            "system/GD3D11/ZENResources/ARCHOLOS_VOLFZACKE.INI",
+            "system/gothic.ini",
+            "system/systempack.ini",
+        ]);
+        const addIn = await build({}, { edition: "addIn" });
+        for (const [path, content] of steam) assert.equal(content, addIn.get(path), path);
+    });
+
+    it("unknown ones are rejected", () => {
+        assert.throws(() => resolveConfig(defaultValues(), { edition: "nope" }), /Unknown edition 'nope'/);
+    });
+
+    it("every language of the page has one download button for each", async () => {
+        for (const folder of ["docs", "docs_i18n/pl", "docs_i18n/de"]) {
+            const page = await readFile(new URL(`../../${folder}/archolos/custom_config.md`, import.meta.url), "utf8");
+            const buttons = [...page.matchAll(/data-download="([^"]*)"/g)].map(match => match[1]);
+            assert.deepEqual(buttons, Object.keys(EDITIONS), folder);
+        }
     });
 });
 
@@ -140,7 +170,7 @@ describe("user settings", () => {
             "invMaxColumns=5 -> invMaxColumns=7",
             "zVidResFullscreenX=1920 -> zVidResFullscreenX=2560",
             "zVidResFullscreenY=1080 -> zVidResFullscreenY=1440",
-            "ZMAXFPS=61 -> zMaxFPS=61",
+            "ZMAXFPS=0 -> zMaxFPS=0",
             "zMouseRotationScale=2.0 -> zMouseRotationScale=2",
         ]);
         assert.deepEqual(await changedLines(SYSTEMPACK, files.get(SYSTEMPACK)), [
@@ -156,13 +186,13 @@ describe("user settings", () => {
 });
 
 describe("FPS limit", () => {
-    it("is written to all four keys", async () => {
-        const files = await build({ fpsLimit: 144 });
+    it("is written to all four keys when both checkboxes are ticked", async () => {
+        const files = await build({ fpsLimit: 144, fpsLimitDx11: true, fpsLimitGame: true });
         assert.deepEqual((await changedLines(GOTHIC, files.get(GOTHIC))).filter(line => /fps/i.test(line)), [
-            "ZMAXFPS=61 -> zMaxFPS=144",
-            "zMaxFPS=61 -> zMaxFPS=144",
+            "ZMAXFPS=0 -> zMaxFPS=144",
+            "zMaxFPS=0 -> zMaxFPS=144",
         ]);
-        assert.deepEqual(await changedLines(SYSTEMPACK, files.get(SYSTEMPACK)), ["FPS_Limit=61 -> FPS_Limit=144"]);
+        assert.deepEqual(await changedLines(SYSTEMPACK, files.get(SYSTEMPACK)), ["FPS_Limit=0 -> FPS_Limit=144"]);
         assert.deepEqual(await changedLines(USER_SETTINGS, files.get(USER_SETTINGS)), ["FpsLimit=61 -> FpsLimit=144"]);
     });
 });

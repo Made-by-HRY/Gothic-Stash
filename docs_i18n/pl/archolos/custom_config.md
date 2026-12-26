@@ -39,7 +39,7 @@ Opcje gry, kliknij ⊕ obok opcji, żeby zobaczyć, co robi.
 
 Parę innych ustawień, które możesz chcieć zmienić.
 
-{{ settings_table("fpsLimit", "invMaxColumns", "showWeaponTrails", "hideFocus", "hideTakeAnimation") }}
+{{ settings_table("fpsLimit", "fpsLimitDx11", "fpsLimitGame", "invMaxColumns", "showWeaponTrails", "hideFocus", "hideTakeAnimation") }}
 
 
 ## Pluginy Union
@@ -65,9 +65,14 @@ Pola z klawiszami używają nazw klawiszy silnika gry, np. `KEY_F` lub `MOUSE_BU
 
 ## Pobierz ZIP
 
-Po ustawieniu wszystkich opcji powyżej według własnych upodobań wciśnij przycisk poniżej.  
+Po ustawieniu wszystkich opcji powyżej według własnych upodobań wciśnij przycisk dla swojej wersji gry.  
 Proszę o cierpliwość, skrypty muszą przetworzyć wszystkie ustawienia i zmodyfikować zalecaną konfigurację, może to chwilę potrwać.
 
-[Pobierz konfigurację z ustawieniami wybranymi powyżej](#pobierz-zip){ .md-button .md-button--primary #download-zip-button }  
+Twoje ustawienia są takie same w obu plikach ZIP. Ten dla wersji Add-in/ModDB ma tylko dodatkowe podfoldery w `ZENResources` dla renderera DirectX 11,
+po jednym dla każdej wersji językowej, których wersja Steam/GOG nie potrzebuje.
+
+[Pobierz dla Steam/GOG](#pobierz-zip){ .md-button .md-button--primary data-download="steamGog" }
+[Pobierz dla Add-in/ModDB](#pobierz-zip){ .md-button .md-button--primary data-download="addIn" }
+{ .download-buttons }
 
 {{ custom_config_scripts() }}

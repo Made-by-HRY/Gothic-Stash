@@ -29,9 +29,9 @@ describe("settings defaults", () => {
                 invMaxColumns: 5,
                 zShowWeaponTrails: false,
             },
-            ENGINE: { zMouseRotationScale: 2, zSmoothMouse: 3, zHighLightScale: true, zMaxFPS: 61 },
+            ENGINE: { zMouseRotationScale: 2, zSmoothMouse: 3, zHighLightScale: true, zMaxFPS: 0 },
             DEBUG: { WindowPosX: 0, WindowPosY: 0 },
-            PARAMETERS: { FPS_Limit: 61, HideFocus: false, No_Take_Anim: false },
+            PARAMETERS: { FPS_Limit: 0,HideFocus: false, No_Take_Anim: false },
             GENERAL: { FpsLimit: 61 },
         });
     });
@@ -66,6 +66,23 @@ describe("resolution and window centering", () => {
     it("doesn't center in fullscreen, the screen resolution only applies to window mode", () => {
         const values = withValues({ startupWindowed: false, screenResolution: { width: 2560, height: 1440 } });
         assert.deepEqual(collectIniValues(values).DEBUG, { WindowPosX: 0, WindowPosY: 0 });
+    });
+});
+
+describe("FPS limit", () => {
+    const limits = changes => {
+        const ini = collectIniValues(withValues({ fpsLimit: 144, ...changes }));
+        return { dx11: ini.GENERAL.FpsLimit, gothic: ini.ENGINE.zMaxFPS, systemPack: ini.PARAMETERS.FPS_Limit };
+    };
+
+    it("is only set for DX11 by default, 0 (no limit) elsewhere", () => {
+        assert.deepEqual(limits({}), { dx11: 144, gothic: 0, systemPack: 0 });
+    });
+
+    it("follows both checkboxes", () => {
+        assert.deepEqual(limits({ fpsLimitGame: true }), { dx11: 144, gothic: 144, systemPack: 144 });
+        assert.deepEqual(limits({ fpsLimitDx11: false, fpsLimitGame: true }), { dx11: 0, gothic: 144, systemPack: 144 });
+        assert.deepEqual(limits({ fpsLimitDx11: false }), { dx11: 0, gothic: 0, systemPack: 0 });
     });
 });
 
